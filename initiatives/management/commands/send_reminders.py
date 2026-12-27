@@ -1,0 +1,15 @@
+from django.conf import settings
+from django.core.management.base import BaseCommand
+
+from initiatives.services.notifications import send_reminders
+
+
+class Command(BaseCommand):
+    help = "发送临期/逾期任务提醒邮件"
+
+    def handle(self, *args, **options):
+        if not settings.EMAIL_ENABLED:
+            self.stdout.write("EMAIL_ENABLED=false，跳过提醒发送。")
+            return
+        sent = send_reminders()
+        self.stdout.write(f"已发送 {sent} 封提醒邮件。")
