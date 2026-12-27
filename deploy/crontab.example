@@ -1,0 +1,24 @@
+# SpecialMgmt 定时任务示例（用户 specialmgmt 的 crontab）
+# 安装：sudo crontab -u specialmgmt -e，粘贴以下内容（按需取消注释）
+#
+# 说明：
+# - cron 按服务器本地时区执行，请确认服务器时区为 Asia/Shanghai。
+# - SQLite 备份需要系统已安装 sqlite3 命令行工具（例如 apt install sqlite3）；
+#   .backup 在数据库被 gunicorn 使用时也能得到一致快照，避免直接 cp 正在写入的库文件。
+# - 日志与备份目录需提前创建并归属 specialmgmt 用户，例如：
+#   sudo install -d -o specialmgmt -g specialmgmt /opt/specialmgmt/backup
+#   sudo touch /var/log/specialmgmt-reminders.log /var/log/specialmgmt-ldap-sync.log
+#   sudo chown specialmgmt:specialmgmt /var/log/specialmgmt-reminders.log /var/log/specialmgmt-ldap-sync.log
+# - crontab 中 % 有特殊含义，日期格式中的 % 必须写成 \% 。
+
+# 每天 08:30 发送临期/逾期任务提醒邮件（需 .env 中 EMAIL_ENABLED=true 且 SMTP 配置正确）
+30 8 * * * cd /opt/specialmgmt && .venv/bin/python manage.py send_reminders >> /var/log/specialmgmt-reminders.log 2>&1
+
+# 可选：每天 07:00 从 LDAP 同步用户（仅 .env 中 LDAP_ENABLED=true 时生效，否则命令会提示并跳过）
+# 0 7 * * * cd /opt/specialmgmt && .venv/bin/python manage.py sync_ldap_users >> /var/log/specialmgmt-ldap-sync.log 2>&1
+
+# 每天 02:30 备份 SQLite 数据库（按日期命名，便于保留历史）
+30 2 * * * cd /opt/specialmgmt && mkdir -p backup && sqlite3 data/db.sqlite3 ".backup 'backup/db-$(date +\%F).sqlite3'"
+
+# 每天 02:30 备份上传的附件（media/ 目录，压缩为 tar.gz）
+30 2 * * * cd /opt/specialmgmt && mkdir -p backup && tar -czf backup/media-$(date +\%F).tar.gz media/
