@@ -1,0 +1,83 @@
+from django.test import TestCase
+from accounts.models import User
+from initiatives.models import Initiative, Membership, Role, TaskKind
+from initiatives.services.initiatives import create_initiative, set_archived
+from initiatives.services.members import add_member
+from initiatives.services.tasks import create_task
+
+
+class InitiativeViewTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(username="admin", password="x", is_staff=True)
+        self.owner = User.objects.create_user(username="owner", password="x")
+        self.member = User.objects.create_user(username="member", password="x")
+        self.outsider = User.objects.create_user(username="outsider", password="x")
+        self.init = create_initiative(actor=self.admin, name="降本专项", background="背景说明", owner_ids=[self.owner.pk])
+        add_member(initiative=self.init, actor=self.owner, user=self.member)
+
+    def test_login_required(self):
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/login/", resp["Location"])
+        self.assertEqual(self.client.get(f"/initiatives/{self.init.pk}/").status_code, 302)
+
+    def test_any_logged_in_user_can_view_list_and_detail(self):
+        create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="零散任务")
+        self.client.force_login(self.outsider)
+        resp = self.client.get("/")
+        self.assertContains(resp, "降本专项")
+        resp = self.client.get(f"/initiatives/{self.init.pk}/")
+        self.assertContains(resp, "背景说明")
+        self.assertEqual(resp.context["stats"]["total"], 1)
+
+    def test_only_admin_can_create_initiative(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get("/initiatives/new/").status_code, 403)
+        self.assertEqual(self.client.post("/initiatives/new/", {"name": "x", "owners": [self.owner.pk]}).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get("/initiatives/new/").status_code, 200)
+        resp = self.client.post("/initiatives/new/", {"name": "新专项", "background": "b", "owners": [self.owner.pk]})
+        new = Initiative.objects.get(name="新专项")
+        self.assertRedirects(resp, f"/initiatives/{new.pk}/")
+        self.assertTrue(Membership.objects.filter(initiative=new, user=self.owner, role=Role.OWNER).exists())
+
+    def test_owner_edits_member_gets_403(self):
+        url = f"/initiatives/{self.init.pk}/edit/"
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {"name": "改名", "background": ""}).status_code, 403)
+        self.client.force_login(self.owner)
+        resp = self.client.post(url, {"name": "改名", "background": "新背景", "start_date": "", "end_date": ""})
+        self.assertRedirects(resp, f"/initiatives/{self.init.pk}/")
+        self.init.refresh_from_db()
+        self.assertEqual((self.init.name, self.init.background), ("改名", "新背景"))
+
+    def test_admin_toggles_archive_and_archived_label_shows(self):
+        url = f"/initiatives/{self.init.pk}/archive/"
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.post(url, {"archived": "1"}).status_code, 403)
+        self.client.force_login(self.admin)
+        resp = self.client.post(url, {"archived": "1"})
+        self.assertEqual(resp.status_code, 302)
+        self.init.refresh_from_db()
+        self.assertTrue(self.init.is_archived)
+        self.assertContains(self.client.get("/"), "已归档")
+        resp = self.client.post(url, {"archived": "0"})
+        self.init.refresh_from_db()
+        self.assertFalse(self.init.is_archived)
+
+    def test_admin_updates_owners_and_owner_gets_403(self):
+        url = f"/initiatives/{self.init.pk}/owners/"
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.post(url, {"owners": [self.owner.pk]}).status_code, 403)
+        self.client.force_login(self.admin)
+        resp = self.client.post(url, {"owners": [self.owner.pk, self.member.pk]})
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(Membership.objects.filter(initiative=self.init, user=self.member, role=Role.OWNER).exists())
+
+    def test_archived_initiative_detail_shows_label_and_hides_edit_link(self):
+        set_archived(initiative=self.init, actor=self.admin, archived=True)
+        self.client.force_login(self.owner)
+        resp = self.client.get(f"/initiatives/{self.init.pk}/")
+        self.assertContains(resp, "已归档")
+        self.assertNotContains(resp, f"/initiatives/{self.init.pk}/edit/")

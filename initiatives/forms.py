@@ -1,6 +1,16 @@
 from datetime import date
 
+from django import forms
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+
+from initiatives.models import Initiative
+
+User = get_user_model()
+
+
+def _owner_queryset():
+    return User.objects.filter(is_active=True).order_by("display_name", "username")
 
 _LEFTOVER_KEYS = (
     "leftover_id",
@@ -53,3 +63,50 @@ def parse_leftover_rows(data) -> list[dict]:
             }
         )
     return rows
+
+
+class InitiativeForm(forms.ModelForm):
+    class Meta:
+        model = Initiative
+        fields = ["name", "background", "start_date", "end_date"]
+        labels = {
+            "name": "名称",
+            "background": "背景",
+            "start_date": "开始日期",
+            "end_date": "结束日期",
+        }
+        widgets = {
+            "background": forms.Textarea(attrs={"rows": 4}),
+            "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+        error_messages = {
+            "name": {
+                "required": "请填写专项名称",
+                "max_length": "专项名称不能超过 200 个字符",
+            },
+            "start_date": {"invalid": "开始日期格式无效"},
+            "end_date": {"invalid": "结束日期格式无效"},
+        }
+
+
+class InitiativeCreateForm(InitiativeForm):
+    owners = forms.ModelMultipleChoiceField(
+        queryset=_owner_queryset(),
+        label="Owner",
+        error_messages={
+            "required": "至少需要指定一名 Owner",
+            "invalid_choice": "所选 Owner 无效",
+        },
+    )
+
+
+class OwnersForm(forms.Form):
+    owners = forms.ModelMultipleChoiceField(
+        queryset=_owner_queryset(),
+        label="Owner",
+        error_messages={
+            "required": "至少需要指定一名 Owner",
+            "invalid_choice": "所选 Owner 无效",
+        },
+    )

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}{% if initiative %}编辑专项{% else %}新建专项{% endif %} - 专项管理系统{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="h4 mb-3">{% if initiative %}编辑专项：{{ initiative.name }}{% else %}新建专项{% endif %}</h1>
+
+    <div class="card mb-4">
+      <div class="card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+          {% endif %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">保存</button>
+            {% if initiative %}
+              <a class="btn btn-outline-secondary" href="{% url 'initiative_detail' initiative.pk %}">取消</a>
+            {% else %}
+              <a class="btn btn-outline-secondary" href="{% url 'initiative_list' %}">取消</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {% if initiative and owners_form %}
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h5 card-title">Owner 管理</h2>
+          <form method="post" action="/initiatives/{{ initiative.pk }}/owners/">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ owners_form.owners.id_for_label }}">{{ owners_form.owners.label }}</label>
+              {{ owners_form.owners }}
+              {% for error in owners_form.owners.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary">更新 Owner</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
