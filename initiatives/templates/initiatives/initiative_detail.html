@@ -28,19 +28,25 @@
   </div>
 
   <aside class="cover-aside">
-    {% if initiative.is_archived %}
-      <span class="stamp stamp--seal cover-seal">已归档</span>
-    {% else %}
-      <span class="stamp stamp--seal cover-seal">推进中</span>
-    {% endif %}
-    <div>
-      <div class="cover-caption">整体进度</div>
-      <div class="cover-figure">
-        <b>{% if progress is None %}—{% else %}{{ progress }}{% endif %}</b>{% if progress is not None %}<span>%</span>{% endif %}
+    <div class="gauge{% if initiative.is_archived %} gauge--muted{% endif %}" style="--p: {% if progress is None %}0{% else %}{{ progress }}{% endif %};" role="img" aria-label="整体进度 {% if progress is None %}暂无{% else %}{{ progress }}%{% endif %}">
+      <div class="gauge-core">
+        <div class="gauge-value">
+          <b>{% if progress is None %}—{% else %}{{ progress }}{% endif %}</b>{% if progress is not None %}<span>%</span>{% endif %}
+        </div>
+        <small>整体进度</small>
       </div>
     </div>
-    <div class="meter meter--thick meter--ticks{% if initiative.is_archived %} meter--muted{% endif %}" role="progressbar" aria-valuenow="{% if progress is None %}0{% else %}{{ progress }}{% endif %}" aria-valuemin="0" aria-valuemax="100">
-      <span style="width: {% if progress is None %}0{% else %}{{ progress }}{% endif %}%"></span>
+    <div class="cover-state">
+      {% if initiative.is_archived %}
+        <span class="stamp stamp--seal stamp--archived">已归档</span>
+      {% else %}
+        <span class="stamp stamp--seal">进行中</span>
+      {% endif %}
+      <div class="cover-readout">
+        <span>任务 {{ stats.total }}</span>
+        <span>·</span>
+        <b class="{% if stats.overdue %}is-danger{% endif %}">逾期 {{ stats.overdue }}</b>
+      </div>
     </div>
   </aside>
 
