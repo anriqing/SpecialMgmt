@@ -5,37 +5,52 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}专项管理系统{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
-<body class="bg-light">
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container">
-      <a class="navbar-brand" href="/">专项管理系统</a>
-      {% if user.is_authenticated %}
-        <div class="d-flex align-items-center gap-3">
-          <a class="nav-link text-white" href="/my-tasks/">我的任务</a>
-          {% if user.is_staff %}
-            <a class="nav-link text-white" href="/initiatives/new/">新建专项</a>
-          {% endif %}
-          <span class="navbar-text text-white">{{ user.label }}</span>
-          <form method="post" action="{% url 'logout' %}" class="d-inline mb-0">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-outline-light btn-sm">退出</button>
-          </form>
-        </div>
-      {% endif %}
-    </div>
-  </nav>
-
-  <main class="container py-4">
-    {% if messages %}
-      {% for message in messages %}
-        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %}" role="alert">{{ message }}</div>
-      {% endfor %}
-    {% endif %}
-    {% block content %}{% endblock %}
-  </main>
-
-  <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<body>
+{% if user.is_authenticated %}
+  <div class="shell">
+    <aside class="rail">
+      <a class="rail-brand" href="/">
+        <span class="seal-mark" aria-hidden="true">专</span>
+        <span class="rail-name">专项管理</span>
+      </a>
+      <nav class="rail-nav" aria-label="主导航">
+        <a class="rail-link{% if nav_section == 'initiatives' %} is-active{% endif %}" href="/">专项列表</a>
+        <a class="rail-link{% if nav_section == 'my_tasks' %} is-active{% endif %}" href="/my-tasks/">我的任务</a>
+        {% if user.is_staff %}
+          <div class="rail-label">管理</div>
+          <a class="rail-link{% if nav_section == 'initiative_create' %} is-active{% endif %}" href="/initiatives/new/">新建专项</a>
+          <a class="rail-link" href="/admin/">管理后台</a>
+        {% endif %}
+      </nav>
+      <div class="rail-foot">
+        <span class="avatar" aria-hidden="true">{{ user.label|slice:":1" }}</span>
+        <span class="who">
+          <b>{{ user.label }}</b>
+          <small>{{ user.username }}</small>
+        </span>
+        <form method="post" action="{% url 'logout' %}" class="inline-form">
+          {% csrf_token %}
+          <button type="submit" class="rail-logout">退出</button>
+        </form>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="page">
+        {% if messages %}
+          <div class="flash-stack" role="status">
+            {% for message in messages %}
+              <div class="flash {% if message.tags == 'error' %}flash--danger{% elif message.tags == 'success' %}flash--success{% elif message.tags == 'warning' %}flash--warning{% else %}flash--info{% endif %}" role="alert">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+{% else %}
+  {% block auth_content %}{% endblock %}
+{% endif %}
 </body>
 </html>

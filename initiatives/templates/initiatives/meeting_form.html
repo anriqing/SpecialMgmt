@@ -3,39 +3,62 @@
 {% block title %}{% if meeting %}编辑会议纪要{% else %}新建会议纪要{% endif %} - {{ initiative.name }} - 专项管理系统{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-lg-8">
-    <h1 class="h4 mb-1">{% if meeting %}编辑会议纪要{% else %}新建会议纪要{% endif %}</h1>
-    <div class="text-muted small mb-3">
-      所属专项：<a class="text-decoration-none" href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
-      {% if initiative.is_archived %}<span class="badge bg-secondary ms-1">已归档</span>{% endif %}
+<div class="form-shell">
+  <div class="page-head">
+    <div class="page-head__main">
+      <nav class="crumb" aria-label="路径">
+        <a href="{% url 'initiative_list' %}">专项列表</a>
+        <span class="sep">/</span>
+        <a href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
+        <span class="sep">/</span>
+        {% if meeting %}
+          <a href="{% url 'meeting_detail' meeting.pk %}">会议详情</a>
+          <span class="sep">/</span>
+          <span>编辑会议纪要</span>
+        {% else %}
+          <a href="{% url 'meeting_list' initiative.pk %}">会议纪要</a>
+          <span class="sep">/</span>
+          <span>新建会议纪要</span>
+        {% endif %}
+      </nav>
+      <h1 class="page-title">
+        {% if meeting %}编辑会议纪要{% else %}新建会议纪要{% endif %}
+        {% if initiative.is_archived %}<span class="stamp stamp--cancelled">已归档</span>{% endif %}
+      </h1>
+      <p class="page-sub">所属专项：<a href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a></p>
     </div>
+  </div>
 
-    <div class="card">
-      <div class="card-body">
-        <form method="post" action="{% if meeting %}{% url 'meeting_edit' meeting.pk %}{% else %}{% url 'meeting_create' initiative.pk %}{% endif %}" novalidate>
-          {% csrf_token %}
-          {% if form.non_field_errors %}
-            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
-          {% endif %}
-          {% for field in form %}
-            <div class="mb-3">
-              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-              {{ field }}
-              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-            </div>
-          {% endfor %}
-          <hr>
-          <h2 class="h6 mb-2">遗留事项</h2>
-          {% include "initiatives/_leftover_rows.html" %}
-          <div class="d-flex gap-2 mt-3">
-            <button type="submit" class="btn btn-primary">保存</button>
-            <a class="btn btn-outline-secondary" href="{% if meeting %}{% url 'meeting_detail' meeting.pk %}{% else %}{% url 'meeting_list' initiative.pk %}{% endif %}">取消</a>
+  <div class="sheet">
+    <form method="post" action="{% if meeting %}{% url 'meeting_edit' meeting.pk %}{% else %}{% url 'meeting_create' initiative.pk %}{% endif %}" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="flash flash--danger mb-2" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      <div class="form-grid">
+        {% for field in form %}
+          <div class="field{% if field.name == 'title' or field.name == 'attendees' or field.name == 'other_attendees' or field.name == 'content' or field.name == 'conclusions' %} field--wide{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+            {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
           </div>
-        </form>
+        {% endfor %}
       </div>
-    </div>
+
+      <div class="leftover-block">
+        <div class="leftover-heading">
+          <h2>遗留事项</h2>
+          <span class="muted small">每一条遗留事项都会生成一个可跟踪的任务</span>
+        </div>
+        {% include "initiatives/_leftover_rows.html" %}
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary">保存</button>
+        <a class="btn btn--outline" href="{% if meeting %}{% url 'meeting_detail' meeting.pk %}{% else %}{% url 'meeting_list' initiative.pk %}{% endif %}">取消</a>
+      </div>
+    </form>
   </div>
 </div>
 {% endblock %}

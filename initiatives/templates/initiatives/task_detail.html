@@ -3,151 +3,143 @@
 {% block title %}{{ task.title }} - {{ initiative.name }} - 专项管理系统{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
-  <div>
-    <h1 class="h4 mb-1">
-      {{ task.title }}
-      <span class="badge bg-light text-dark">{{ task.get_kind_display }}</span>
-      {% if task.status == "done" %}
-        <span class="badge bg-success">{{ task.get_status_display }}</span>
-      {% elif task.status == "in_progress" %}
-        <span class="badge bg-primary">{{ task.get_status_display }}</span>
-      {% elif task.status == "cancelled" %}
-        <span class="badge bg-secondary">{{ task.get_status_display }}</span>
-      {% else %}
-        <span class="badge bg-light text-dark">{{ task.get_status_display }}</span>
-      {% endif %}
+<div class="page-head">
+  <div class="page-head__main">
+    <nav class="crumb" aria-label="路径">
+      <a href="{% url 'initiative_list' %}">专项列表</a>
+      <span class="sep">/</span>
+      <a href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
+      <span class="sep">/</span>
+      <a href="{% url 'task_list' initiative.pk %}">任务列表</a>
+      <span class="sep">/</span>
+      <span>{{ task.title }}</span>
+    </nav>
+    <h1 class="page-title">{{ task.title }}</h1>
+    <div class="initiative-tags">
+      <span class="tag tag--kind">{{ task.get_kind_display }}</span>
+      <span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span>
       {% if task.priority == "high" %}
-        <span class="badge bg-danger">优先级：{{ task.get_priority_display }}</span>
+        <span class="tag tag--high">优先级 {{ task.get_priority_display }}</span>
       {% elif task.priority == "medium" %}
-        <span class="badge bg-warning text-dark">优先级：{{ task.get_priority_display }}</span>
+        <span class="tag tag--medium">优先级 {{ task.get_priority_display }}</span>
       {% else %}
-        <span class="badge bg-light text-dark">优先级：{{ task.get_priority_display }}</span>
+        <span class="tag tag--low">优先级 {{ task.get_priority_display }}</span>
       {% endif %}
-      {% if task.is_overdue %}<span class="badge bg-danger">逾期</span>{% endif %}
-    </h1>
-    <div class="text-muted small">
-      所属专项：<a class="text-decoration-none" href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
-      {% if initiative.is_archived %}<span class="badge bg-secondary ms-1">已归档</span>{% endif %}
+      {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
     </div>
+    <p class="page-sub">
+      所属专项：<a href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
+      {% if initiative.is_archived %}<span class="stamp stamp--cancelled">已归档</span>{% endif %}
+    </p>
   </div>
-  <div class="d-flex gap-2 flex-wrap">
+  <div class="page-actions">
     {% if can_edit %}
-      <a class="btn btn-primary btn-sm" href="{% url 'task_edit' task.pk %}">编辑</a>
+      <a class="btn btn--primary" href="{% url 'task_edit' task.pk %}">编辑</a>
     {% endif %}
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'task_list' initiative.pk %}">任务列表</a>
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
+    <a class="btn btn--outline" href="{% url 'task_list' initiative.pk %}">任务列表</a>
+    <a class="btn btn--outline" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
   </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-lg-8">
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5 card-title">任务信息</h2>
-        <dl class="row mb-0 small">
-          <dt class="col-sm-3">负责人</dt>
-          <dd class="col-sm-9">{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</dd>
-          <dt class="col-sm-3">所属目标</dt>
-          <dd class="col-sm-9">{% if task.goal %}{{ task.goal.title }}{% else %}—{% endif %}</dd>
-          {% if task.meeting %}
-            <dt class="col-sm-3">来源会议</dt>
-            <dd class="col-sm-9"><a class="text-decoration-none" href="/meetings/{{ task.meeting.pk }}/">{{ task.meeting.title }}</a></dd>
-          {% endif %}
-          <dt class="col-sm-3">截止日期</dt>
-          <dd class="col-sm-9">
-            {% if task.due_date %}
-              <span class="{% if task.is_overdue %}text-danger fw-bold{% endif %}">{{ task.due_date|date:"Y-m-d" }}</span>
-              {% if task.is_overdue %}<span class="badge bg-danger ms-1">逾期</span>{% endif %}
-            {% else %}—{% endif %}
-          </dd>
-          <dt class="col-sm-3">进度</dt>
-          <dd class="col-sm-9">
-            <div class="d-flex align-items-center gap-2">
-              <div class="progress flex-grow-1" style="height: 8px;">
-                <div class="progress-bar" role="progressbar" style="width: {{ task.progress }}%" aria-valuenow="{{ task.progress }}" aria-valuemin="0" aria-valuemax="100"></div>
-              </div>
-              <span class="text-nowrap">{{ task.progress }}%</span>
-            </div>
-          </dd>
-          <dt class="col-sm-3">创建人</dt>
-          <dd class="col-sm-9">{% if task.created_by %}{{ task.created_by.label }}{% else %}—{% endif %}</dd>
-          <dt class="col-sm-3">创建时间</dt>
-          <dd class="col-sm-9">{{ task.created_at|date:"Y-m-d H:i" }}</dd>
-          <dt class="col-sm-3">更新时间</dt>
-          <dd class="col-sm-9">{{ task.updated_at|date:"Y-m-d H:i" }}</dd>
-          {% if task.completed_at %}
-            <dt class="col-sm-3">完成时间</dt>
-            <dd class="col-sm-9">{{ task.completed_at|date:"Y-m-d H:i" }}</dd>
-          {% endif %}
-        </dl>
-      </div>
-    </div>
-
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5 card-title">描述</h2>
-        {% if task.description %}
-          <p class="mb-0">{{ task.description|linebreaksbr }}</p>
-        {% else %}
-          <p class="text-muted mb-0">暂无描述</p>
-        {% endif %}
-      </div>
-    </div>
-
+<div class="layout-split">
+  <div>
     {% if can_update %}
-      <div class="card mb-3">
-        <div class="card-body">
-          <h2 class="h5 card-title">更新进展</h2>
-          <form method="post" action="/tasks/{{ task.pk }}/progress/" novalidate>
-            {% csrf_token %}
+      <section class="sheet">
+        <div class="sheet-head"><h2 class="sheet-title">更新进展</h2></div>
+        <form method="post" action="/tasks/{{ task.pk }}/progress/" novalidate>
+          {% csrf_token %}
+          <div class="form-grid">
             {% for field in progress_form %}
-              <div class="mb-3">
-                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              <div class="field{% if field.name == 'note' %} field--wide{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
-                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
               </div>
             {% endfor %}
-            <button type="submit" class="btn btn-primary btn-sm">提交进展</button>
-          </form>
-        </div>
-      </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn--primary btn--sm">提交进展</button>
+          </div>
+        </form>
+      </section>
     {% endif %}
+
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">任务信息</h2></div>
+      <dl class="info-grid">
+        <dt>负责人</dt>
+        <dd>{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</dd>
+        <dt>所属目标</dt>
+        <dd>{% if task.goal %}{{ task.goal.title }}{% else %}—{% endif %}</dd>
+        {% if task.meeting %}
+          <dt>来源会议</dt>
+          <dd><a href="/meetings/{{ task.meeting.pk }}/">{{ task.meeting.title }}</a></dd>
+        {% endif %}
+        <dt>截止日期</dt>
+        <dd>{% if task.due_date %}<span class="{% if task.is_overdue %}is-danger{% endif %}">{{ task.due_date|date:"Y-m-d" }}</span>{% else %}—{% endif %}</dd>
+        <dt>进度</dt>
+        <dd>
+          <div class="meter-row">
+            <div class="meter{% if task.is_overdue %} meter--overdue{% endif %}">
+              <span style="width: {{ task.progress }}%"></span>
+            </div>
+            <span class="meter-val">{{ task.progress }}%</span>
+          </div>
+        </dd>
+        <dt>创建人</dt>
+        <dd>{% if task.created_by %}{{ task.created_by.label }}{% else %}—{% endif %}</dd>
+        <dt>创建时间</dt>
+        <dd>{{ task.created_at|date:"Y-m-d H:i" }}</dd>
+        <dt>更新时间</dt>
+        <dd>{{ task.updated_at|date:"Y-m-d H:i" }}</dd>
+        {% if task.completed_at %}
+          <dt>完成时间</dt>
+          <dd>{{ task.completed_at|date:"Y-m-d H:i" }}</dd>
+        {% endif %}
+      </dl>
+    </section>
+
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">描述</h2></div>
+      {% if task.description %}
+        <p class="mb-0">{{ task.description|linebreaksbr }}</p>
+      {% else %}
+        <p class="empty">暂无描述</p>
+      {% endif %}
+    </section>
 
     {% include "initiatives/_attachments.html" %}
   </div>
 
-  <div class="col-lg-4">
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5 card-title">时间线</h2>
-        {% if timeline %}
-          <ul class="list-group list-group-flush small">
-            {% for entry in timeline %}
-              <li class="list-group-item px-0">
-                <div class="text-muted">{{ entry.created_at|date:"Y-m-d H:i" }}</div>
-                <div>
-                  <span class="fw-bold">{% if entry.actor %}{{ entry.actor.label }}{% else %}系统{% endif %}</span>
-                  · {{ entry.summary }}
-                </div>
-                {% if entry.note %}
-                  <div class="mt-1">{{ entry.note|linebreaksbr }}</div>
-                {% endif %}
-                {% if entry.changes %}
-                  <ul class="list-unstyled mb-0 mt-1">
-                    {% for change in entry.changes %}
-                      <li class="text-muted">{{ change.field }}：{{ change.old }} → {{ change.new }}</li>
-                    {% endfor %}
-                  </ul>
-                {% endif %}
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="text-muted mb-0">暂无动态</p>
-        {% endif %}
-      </div>
-    </div>
+  <div>
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">时间线</h2></div>
+      {% if timeline %}
+        <ul class="timeline">
+          {% for entry in timeline %}
+            <li class="tl-item">
+              <div class="tl-time">{{ entry.created_at|date:"Y-m-d H:i" }}</div>
+              <div class="tl-body">
+                <span class="tl-actor">{% if entry.actor %}{{ entry.actor.label }}{% else %}系统{% endif %}</span>
+                {{ entry.summary }}
+              </div>
+              {% if entry.note %}
+                <div class="tl-note">{{ entry.note|linebreaksbr }}</div>
+              {% endif %}
+              {% if entry.changes %}
+                <ul class="tl-changes">
+                  {% for change in entry.changes %}
+                    <li>{{ change.field }}：{{ change.old }} → {{ change.new }}</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="empty">暂无动态</p>
+      {% endif %}
+    </section>
   </div>
 </div>
 {% endblock %}

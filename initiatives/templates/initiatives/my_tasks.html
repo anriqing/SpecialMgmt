@@ -3,182 +3,75 @@
 {% block title %}我的任务 - 专项管理系统{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
-  <div>
-    <h1 class="h4 mb-1">我的任务</h1>
-    <div class="text-muted small">分配给我的任务，按截止日期分组</div>
+<div class="page-head">
+  <div class="page-head__main">
+    <h1 class="page-title">我的任务</h1>
+    <p class="page-sub">分配给我的任务，按截止日期分组</p>
   </div>
-  <div>
+  <div class="page-actions">
     {% if show_all %}
-      <a class="btn btn-outline-secondary btn-sm" href="{% url 'my_tasks' %}">仅看未完成</a>
+      <a class="btn btn--outline" href="{% url 'my_tasks' %}">仅看未完成</a>
     {% else %}
-      <a class="btn btn-outline-secondary btn-sm" href="{% url 'my_tasks' %}?show=all">显示已完成</a>
+      <a class="btn btn--outline" href="{% url 'my_tasks' %}?show=all">显示已完成</a>
     {% endif %}
   </div>
 </div>
 
-<div class="card mb-3">
-  <div class="card-body">
-    <h2 class="h5 card-title">已逾期</h2>
-    {% if overdue %}
-      {% for t in overdue %}
-        <div class="border rounded p-3 mb-2">
-          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-            <div>
-              <a class="fw-bold text-decoration-none" href="/tasks/{{ t.pk }}/">{{ t.title }}</a>
-              <span class="badge bg-danger ms-1">{{ t.get_status_display }}</span>
-              <div class="text-muted small">所属专项：{{ t.initiative.name }}</div>
-            </div>
-            <div class="small text-nowrap">
-              截止日期：<span class="text-danger fw-bold">{{ t.due_date|date:"Y-m-d" }}</span>
-              · 进度 {{ t.progress }}%
-            </div>
-          </div>
-          <form method="post" action="/tasks/{{ t.pk }}/progress/" class="row g-2 align-items-end mt-2">
-            {% csrf_token %}
-            <input type="hidden" name="next" value="my">
-            <div class="col-sm-6 col-md-2">
-              <label class="form-label small mb-1" for="{{ t.progress_form.status.id_for_label }}">状态</label>
-              {{ t.progress_form.status }}
-            </div>
-            <div class="col-sm-6 col-md-2">
-              <label class="form-label small mb-1" for="{{ t.progress_form.progress.id_for_label }}">进度（%）</label>
-              {{ t.progress_form.progress }}
-            </div>
-            <div class="col-md-5">
-              <label class="form-label small mb-1" for="{{ t.progress_form.note.id_for_label }}">进展说明</label>
-              {{ t.progress_form.note }}
-            </div>
-            <div class="col-md-3">
-              <button type="submit" class="btn btn-primary btn-sm">提交进展</button>
-            </div>
-          </form>
-        </div>
-      {% endfor %}
-    {% else %}
-      <p class="text-muted mb-0">无</p>
-    {% endif %}
+<section class="sheet task-group">
+  <div class="sheet-head">
+    <h2 class="sheet-title task-group-title">已逾期 <span class="task-group-count">{{ overdue|length }} 项</span></h2>
   </div>
-</div>
+  {% if overdue %}
+    {% for t in overdue %}{% include "initiatives/_my_task_row.html" with t=t %}{% endfor %}
+  {% else %}
+    <p class="empty">无</p>
+  {% endif %}
+</section>
 
-<div class="card mb-3">
-  <div class="card-body">
-    <h2 class="h5 card-title">即将到期</h2>
-    {% if upcoming %}
-      {% for t in upcoming %}
-        <div class="border rounded p-3 mb-2">
-          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-            <div>
-              <a class="fw-bold text-decoration-none" href="/tasks/{{ t.pk }}/">{{ t.title }}</a>
-              {% if t.status == "in_progress" %}
-                <span class="badge bg-primary ms-1">{{ t.get_status_display }}</span>
-              {% else %}
-                <span class="badge bg-light text-dark ms-1">{{ t.get_status_display }}</span>
-              {% endif %}
-              <div class="text-muted small">所属专项：{{ t.initiative.name }}</div>
-            </div>
-            <div class="small text-nowrap">
-              截止日期：<span class="text-warning fw-bold">{{ t.due_date|date:"Y-m-d" }}</span>
-              · 进度 {{ t.progress }}%
-            </div>
-          </div>
-          <form method="post" action="/tasks/{{ t.pk }}/progress/" class="row g-2 align-items-end mt-2">
-            {% csrf_token %}
-            <input type="hidden" name="next" value="my">
-            <div class="col-sm-6 col-md-2">
-              <label class="form-label small mb-1" for="{{ t.progress_form.status.id_for_label }}">状态</label>
-              {{ t.progress_form.status }}
-            </div>
-            <div class="col-sm-6 col-md-2">
-              <label class="form-label small mb-1" for="{{ t.progress_form.progress.id_for_label }}">进度（%）</label>
-              {{ t.progress_form.progress }}
-            </div>
-            <div class="col-md-5">
-              <label class="form-label small mb-1" for="{{ t.progress_form.note.id_for_label }}">进展说明</label>
-              {{ t.progress_form.note }}
-            </div>
-            <div class="col-md-3">
-              <button type="submit" class="btn btn-primary btn-sm">提交进展</button>
-            </div>
-          </form>
-        </div>
-      {% endfor %}
-    {% else %}
-      <p class="text-muted mb-0">无</p>
-    {% endif %}
+<section class="sheet task-group">
+  <div class="sheet-head">
+    <h2 class="sheet-title task-group-title">即将到期 <span class="task-group-count">{{ upcoming|length }} 项</span></h2>
   </div>
-</div>
+  {% if upcoming %}
+    {% for t in upcoming %}{% include "initiatives/_my_task_row.html" with t=t %}{% endfor %}
+  {% else %}
+    <p class="empty">无</p>
+  {% endif %}
+</section>
 
-<div class="card mb-3">
-  <div class="card-body">
-    <h2 class="h5 card-title">其他</h2>
-    {% if other %}
-      {% for t in other %}
-        <div class="border rounded p-3 mb-2">
-          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-            <div>
-              <a class="fw-bold text-decoration-none" href="/tasks/{{ t.pk }}/">{{ t.title }}</a>
-              {% if t.status == "in_progress" %}
-                <span class="badge bg-primary ms-1">{{ t.get_status_display }}</span>
-              {% else %}
-                <span class="badge bg-light text-dark ms-1">{{ t.get_status_display }}</span>
-              {% endif %}
-              <div class="text-muted small">所属专项：{{ t.initiative.name }}</div>
-            </div>
-            <div class="small text-nowrap">
-              截止日期：{% if t.due_date %}{{ t.due_date|date:"Y-m-d" }}{% else %}—{% endif %}
-              · 进度 {{ t.progress }}%
-            </div>
-          </div>
-          <form method="post" action="/tasks/{{ t.pk }}/progress/" class="row g-2 align-items-end mt-2">
-            {% csrf_token %}
-            <input type="hidden" name="next" value="my">
-            <div class="col-sm-6 col-md-2">
-              <label class="form-label small mb-1" for="{{ t.progress_form.status.id_for_label }}">状态</label>
-              {{ t.progress_form.status }}
-            </div>
-            <div class="col-sm-6 col-md-2">
-              <label class="form-label small mb-1" for="{{ t.progress_form.progress.id_for_label }}">进度（%）</label>
-              {{ t.progress_form.progress }}
-            </div>
-            <div class="col-md-5">
-              <label class="form-label small mb-1" for="{{ t.progress_form.note.id_for_label }}">进展说明</label>
-              {{ t.progress_form.note }}
-            </div>
-            <div class="col-md-3">
-              <button type="submit" class="btn btn-primary btn-sm">提交进展</button>
-            </div>
-          </form>
-        </div>
-      {% endfor %}
-    {% else %}
-      <p class="text-muted mb-0">无</p>
-    {% endif %}
+<section class="sheet task-group">
+  <div class="sheet-head">
+    <h2 class="sheet-title task-group-title">其他 <span class="task-group-count">{{ other|length }} 项</span></h2>
   </div>
-</div>
+  {% if other %}
+    {% for t in other %}{% include "initiatives/_my_task_row.html" with t=t %}{% endfor %}
+  {% else %}
+    <p class="empty">无</p>
+  {% endif %}
+</section>
 
-<div class="card mb-3">
-  <div class="card-body">
-    <h2 class="h5 card-title">已完成</h2>
-    {% if done %}
-      {% for t in done %}
-        <div class="border rounded p-3 mb-2">
-          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-            <div>
-              <a class="fw-bold text-decoration-none" href="/tasks/{{ t.pk }}/">{{ t.title }}</a>
-              <span class="badge bg-success ms-1">{{ t.get_status_display }}</span>
-              <div class="text-muted small">所属专项：{{ t.initiative.name }}</div>
-            </div>
-            <div class="small text-nowrap">
-              截止日期：{% if t.due_date %}{{ t.due_date|date:"Y-m-d" }}{% else %}—{% endif %}
-              · 进度 {{ t.progress }}%
+<section class="sheet task-group">
+  <div class="sheet-head">
+    <h2 class="sheet-title task-group-title">已完成 <span class="task-group-count">{{ done|length }} 项</span></h2>
+  </div>
+  {% if done %}
+    {% for t in done %}
+      <div class="my-task">
+        <div class="my-task-head">
+          <div>
+            <a class="my-task-title" href="/tasks/{{ t.pk }}/">{{ t.title }}</a>
+            <div class="my-task-sub">
+              <span class="stamp stamp--{{ t.status }}">{{ t.get_status_display }}</span>
+              <span>所属专项：{{ t.initiative.name }}</span>
+              <span>截止日期：{% if t.due_date %}{{ t.due_date|date:"Y-m-d" }}{% else %}—{% endif %}</span>
+              <span>进度 {{ t.progress }}%</span>
             </div>
           </div>
         </div>
-      {% endfor %}
-    {% else %}
-      <p class="text-muted mb-0">无</p>
-    {% endif %}
-  </div>
-</div>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="empty">无</p>
+  {% endif %}
+</section>
 {% endblock %}

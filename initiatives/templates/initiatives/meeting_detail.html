@@ -3,116 +3,108 @@
 {% block title %}{{ meeting.title }} - {{ initiative.name }} - 专项管理系统{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
-  <div>
-    <h1 class="h4 mb-1">{{ meeting.title }}</h1>
-    <div class="text-muted small">
-      所属专项：<a class="text-decoration-none" href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
-      {% if initiative.is_archived %}<span class="badge bg-secondary ms-1">已归档</span>{% endif %}
-    </div>
+<div class="page-head">
+  <div class="page-head__main">
+    <nav class="crumb" aria-label="路径">
+      <a href="{% url 'initiative_list' %}">专项列表</a>
+      <span class="sep">/</span>
+      <a href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
+      <span class="sep">/</span>
+      <a href="{% url 'meeting_list' initiative.pk %}">会议纪要</a>
+      <span class="sep">/</span>
+      <span>{{ meeting.title }}</span>
+    </nav>
+    <h1 class="page-title">{{ meeting.title }}</h1>
+    <p class="page-sub">
+      所属专项：<a href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
+      {% if initiative.is_archived %}<span class="stamp stamp--cancelled">已归档</span>{% endif %}
+    </p>
   </div>
-  <div class="d-flex gap-2 flex-wrap">
+  <div class="page-actions">
     {% if can_edit %}
-      <a class="btn btn-primary btn-sm" href="{% url 'meeting_edit' meeting.pk %}">编辑</a>
+      <a class="btn btn--primary" href="{% url 'meeting_edit' meeting.pk %}">编辑</a>
     {% endif %}
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'meeting_list' initiative.pk %}">会议列表</a>
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
+    <a class="btn btn--outline" href="{% url 'meeting_list' initiative.pk %}">会议列表</a>
+    <a class="btn btn--outline" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
   </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-lg-8">
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5 card-title">会议信息</h2>
-        <dl class="row mb-0 small">
-          <dt class="col-sm-3">会议时间</dt>
-          <dd class="col-sm-9">{{ meeting.held_at|date:"Y-m-d H:i" }}</dd>
-          <dt class="col-sm-3">地点</dt>
-          <dd class="col-sm-9">{% if meeting.location %}{{ meeting.location }}{% else %}—{% endif %}</dd>
-          <dt class="col-sm-3">主持人</dt>
-          <dd class="col-sm-9">{% if meeting.host %}{{ meeting.host.label }}{% else %}—{% endif %}</dd>
-          <dt class="col-sm-3">参会人</dt>
-          <dd class="col-sm-9">
-            {% for attendee in meeting.attendees.all %}
-              {{ attendee.label }}{% if not forloop.last %}、{% endif %}
-            {% empty %}—
-            {% endfor %}
-          </dd>
-          <dt class="col-sm-3">其他参会人</dt>
-          <dd class="col-sm-9">{% if meeting.other_attendees %}{{ meeting.other_attendees }}{% else %}—{% endif %}</dd>
-        </dl>
-      </div>
-    </div>
+<div class="layout-split">
+  <div>
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">会议结论</h2></div>
+      <div class="conclusion-text">{{ meeting.conclusions|linebreaksbr }}</div>
+    </section>
 
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5 card-title">纪要正文</h2>
-        {% if meeting.content %}
-          <p class="mb-0">{{ meeting.content|linebreaksbr }}</p>
-        {% else %}
-          <p class="text-muted mb-0">暂无正文</p>
-        {% endif %}
-      </div>
-    </div>
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">纪要正文</h2></div>
+      {% if meeting.content %}
+        <p class="mb-0">{{ meeting.content|linebreaksbr }}</p>
+      {% else %}
+        <p class="empty">暂无正文</p>
+      {% endif %}
+    </section>
 
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5 card-title">会议结论</h2>
-        <p class="mb-0">{{ meeting.conclusions|linebreaksbr }}</p>
-      </div>
-    </div>
-
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5 card-title">遗留事项</h2>
-        {% if leftover_tasks %}
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 small">
-              <thead>
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">遗留事项</h2></div>
+      {% if leftover_tasks %}
+        <div class="table-wrap">
+          <table class="ledger ledger--compact">
+            <thead>
+              <tr>
+                <th>标题</th>
+                <th>负责人</th>
+                <th>状态</th>
+                <th>进度%</th>
+                <th>截止日期</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for task in leftover_tasks %}
                 <tr>
-                  <th>标题</th>
-                  <th>负责人</th>
-                  <th>状态</th>
-                  <th>进度%</th>
-                  <th>截止日期</th>
+                  <td><a href="/tasks/{{ task.pk }}/">{{ task.title }}</a></td>
+                  <td class="is-muted">{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</td>
+                  <td><span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span></td>
+                  <td class="is-num">{{ task.progress }}%</td>
+                  <td class="is-num{% if task.is_overdue %} is-danger{% endif %}">
+                    {% if task.due_date %}
+                      {{ task.due_date|date:"Y-m-d" }}{% if task.is_overdue %} <span class="stamp stamp--overdue">逾期</span>{% endif %}
+                    {% else %}—{% endif %}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {% for task in leftover_tasks %}
-                  <tr>
-                    <td><a class="text-decoration-none" href="/tasks/{{ task.pk }}/">{{ task.title }}</a></td>
-                    <td>{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</td>
-                    <td>
-                      {% if task.status == "done" %}
-                        <span class="badge bg-success">{{ task.get_status_display }}</span>
-                      {% elif task.status == "in_progress" %}
-                        <span class="badge bg-primary">{{ task.get_status_display }}</span>
-                      {% elif task.status == "cancelled" %}
-                        <span class="badge bg-secondary">{{ task.get_status_display }}</span>
-                      {% else %}
-                        <span class="badge bg-light text-dark">{{ task.get_status_display }}</span>
-                      {% endif %}
-                    </td>
-                    <td>{{ task.progress }}%</td>
-                    <td class="text-nowrap">
-                      {% if task.due_date %}
-                        <span class="{% if task.is_overdue %}text-danger fw-bold{% endif %}">{{ task.due_date|date:"Y-m-d" }}</span>
-                        {% if task.is_overdue %}<span class="badge bg-danger ms-1">逾期</span>{% endif %}
-                      {% else %}—{% endif %}
-                    </td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% else %}
-          <p class="text-muted mb-0">暂无遗留事项</p>
-        {% endif %}
-      </div>
-    </div>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty">暂无遗留事项</p>
+      {% endif %}
+    </section>
 
     {% include "initiatives/_attachments.html" %}
+  </div>
+
+  <div>
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">会议信息</h2></div>
+      <dl class="info-grid info-grid--narrow">
+        <dt>会议时间</dt>
+        <dd>{{ meeting.held_at|date:"Y-m-d H:i" }}</dd>
+        <dt>地点</dt>
+        <dd>{% if meeting.location %}{{ meeting.location }}{% else %}—{% endif %}</dd>
+        <dt>主持人</dt>
+        <dd>{% if meeting.host %}{{ meeting.host.label }}{% else %}—{% endif %}</dd>
+        <dt>参会人</dt>
+        <dd>
+          {% for attendee in meeting.attendees.all %}
+            {{ attendee.label }}{% if not forloop.last %}、{% endif %}
+          {% empty %}—
+          {% endfor %}
+        </dd>
+        <dt>其他参会人</dt>
+        <dd>{% if meeting.other_attendees %}{{ meeting.other_attendees }}{% else %}—{% endif %}</dd>
+      </dl>
+    </section>
   </div>
 </div>
 {% endblock %}

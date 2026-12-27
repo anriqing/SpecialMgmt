@@ -1,65 +1,63 @@
-<div class="mb-2">
+<div class="leftover-rows-wrap">
   <div id="leftover-rows">
     {% for row in leftover_rows %}
-      <div class="row g-2 align-items-end mb-2 leftover-row">
+      <div class="leftover-row">
         <input type="hidden" name="leftover_id" value="{{ row.id|default_if_none:'' }}">
-        <div class="col-md-4">
-          <label class="form-label small">标题</label>
-          <input type="text" name="leftover_title" class="form-control form-control-sm" value="{{ row.title|default_if_none:'' }}" maxlength="200">
+        <div class="mini-field">
+          <label>标题</label>
+          <input type="text" name="leftover_title" value="{{ row.title|default_if_none:'' }}" maxlength="200" placeholder="要跟进的事项">
         </div>
-        <div class="col-md-3">
-          <label class="form-label small">描述</label>
-          <input type="text" name="leftover_description" class="form-control form-control-sm" value="{{ row.description|default_if_none:'' }}">
+        <div class="mini-field">
+          <label>描述</label>
+          <input type="text" name="leftover_description" value="{{ row.description|default_if_none:'' }}">
         </div>
-        <div class="col-md-2">
-          <label class="form-label small">负责人</label>
-          <select name="leftover_assignee" class="form-select form-select-sm">
+        <div class="mini-field">
+          <label>负责人</label>
+          <select name="leftover_assignee">
             <option value="">—</option>
             {% for option in form.assignee_options %}
               <option value="{{ option.pk }}" {% if row.assignee_id == option.pk %}selected{% endif %}>{{ option.label }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-2">
-          <label class="form-label small">截止日期</label>
-          <input type="date" name="leftover_due_date" class="form-control form-control-sm" value="{{ row.due_date|date:'Y-m-d' }}">
+        <div class="mini-field">
+          <label>截止日期</label>
+          <input type="date" name="leftover_due_date" value="{{ row.due_date|date:'Y-m-d' }}">
         </div>
-        <div class="col-md-1">
-          <button type="button" class="btn btn-outline-danger btn-sm leftover-remove">移除</button>
-        </div>
+        <button type="button" class="btn btn--danger btn--sm leftover-remove">移除</button>
       </div>
     {% endfor %}
   </div>
-  <button type="button" class="btn btn-outline-secondary btn-sm" id="add-leftover-row">添加遗留事项</button>
+  <div class="leftover-actions">
+    <button type="button" class="btn btn--outline btn--sm" id="add-leftover-row">添加遗留事项</button>
+  </div>
 </div>
 
 <template id="leftover-row-template">
-  <div class="row g-2 align-items-end mb-2 leftover-row">
+  <div class="leftover-row">
     <input type="hidden" name="leftover_id" value="">
-    <div class="col-md-4">
-      <label class="form-label small">标题</label>
-      <input type="text" name="leftover_title" class="form-control form-control-sm" value="" maxlength="200">
+    <div class="mini-field">
+      <label>标题</label>
+      <input type="text" name="leftover_title" value="" maxlength="200" placeholder="要跟进的事项">
     </div>
-    <div class="col-md-3">
-      <label class="form-label small">描述</label>
-      <input type="text" name="leftover_description" class="form-control form-control-sm" value="">
+    <div class="mini-field">
+      <label>描述</label>
+      <input type="text" name="leftover_description" value="">
     </div>
-    <div class="col-md-2">
-      <label class="form-label small">负责人</label>
-      <select name="leftover_assignee" class="form-select form-select-sm">
+    <div class="mini-field">
+      <label>负责人</label>
+      <select name="leftover_assignee">
         <option value="">—</option>
         {% for option in form.assignee_options %}
           <option value="{{ option.pk }}">{{ option.label }}</option>
         {% endfor %}
       </select>
     </div>
-    <div class="col-md-2">
-      <label class="form-label small">截止日期</label>
-      <input type="date" name="leftover_due_date" class="form-control form-control-sm" value="">
+    <div class="mini-field">
+      <label>截止日期</label>
+      <input type="date" name="leftover_due_date" value="">
     </div>
-    <div class="col-md-1">
-      <button type="button" class="btn btn-outline-danger btn-sm leftover-remove">移除</button>
-    </div>
+    <button type="button" class="btn btn--danger btn--sm leftover-remove">移除</button>
   </div>
 </template>
 

@@ -3,47 +3,57 @@
 {% block title %}专项列表 - 专项管理系统{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h4 mb-0">专项列表</h1>
+<div class="page-head">
+  <div class="page-head__main">
+    <h1 class="page-title">专项列表</h1>
+    <p class="page-sub">公司的专项进展一览，点开查看目标、任务与会议纪要。</p>
+  </div>
   {% if user.is_staff %}
-    <a class="btn btn-primary btn-sm" href="{% url 'initiative_create' %}">新建专项</a>
+    <div class="page-actions">
+      <a class="btn btn--primary" href="{% url 'initiative_create' %}">新建专项</a>
+    </div>
   {% endif %}
 </div>
 
 {% if not cards %}
-  <p class="text-muted">暂无专项</p>
-{% endif %}
-
-<div class="row g-3">
-  {% for card in cards %}
-    <div class="col-md-6 col-lg-4">
-      <div class="card h-100{% if card.initiative.is_archived %} bg-light{% endif %}">
-        <div class="card-body">
-          <h2 class="h5 card-title">
-            <a class="text-decoration-none" href="{% url 'initiative_detail' card.initiative.pk %}">{{ card.initiative.name }}</a>
-          </h2>
-          <div class="mb-2 d-flex flex-wrap gap-1">
-            {% if card.initiative.is_archived %}<span class="badge bg-secondary">已归档</span>{% endif %}
-            {% if card.role == "owner" %}
-              <span class="badge bg-primary">Owner</span>
-            {% elif card.role == "member" %}
-              <span class="badge bg-info text-dark">Member</span>
-            {% endif %}
-            {% if card.is_admin %}<span class="badge bg-dark">管理员</span>{% endif %}
-          </div>
-          <div class="d-flex justify-content-between small mb-1">
+  <div class="sheet">
+    <p class="empty">暂无专项{% if user.is_staff %}，点击右上角“新建专项”开始。{% endif %}</p>
+  </div>
+{% else %}
+  <div class="initiative-grid">
+    {% for card in cards %}
+      <a class="initiative-card{% if card.initiative.is_archived %} is-archived{% endif %}" href="{% url 'initiative_detail' card.initiative.pk %}">
+        <div class="initiative-name">{{ card.initiative.name }}</div>
+        <div class="initiative-tags">
+          {% if card.initiative.is_archived %}<span class="stamp stamp--cancelled">已归档</span>{% endif %}
+          {% if card.role == "owner" %}
+            <span class="tag tag--owner">Owner</span>
+          {% elif card.role == "member" %}
+            <span class="tag tag--member">Member</span>
+          {% endif %}
+          {% if card.is_admin %}<span class="tag tag--admin">管理员</span>{% endif %}
+        </div>
+        <div class="initiative-progress">
+          <div class="fig">
             <span>整体进度</span>
-            <span>{% if card.progress is None %}—{% else %}{{ card.progress }}%{% endif %}</span>
+            <b>{% if card.progress is None %}—{% else %}{{ card.progress }}%{% endif %}</b>
           </div>
-          <div class="progress" style="height: 8px;">
-            <div class="progress-bar" role="progressbar" style="width: {% if card.progress is None %}0{% else %}{{ card.progress }}{% endif %}%" aria-valuenow="{% if card.progress is None %}0{% else %}{{ card.progress }}{% endif %}" aria-valuemin="0" aria-valuemax="100"></div>
+          <div class="meter meter--thick meter--ticks{% if card.initiative.is_archived %} meter--muted{% endif %}" role="progressbar" aria-valuenow="{% if card.progress is None %}0{% else %}{{ card.progress }}{% endif %}" aria-valuemin="0" aria-valuemax="100">
+            <span style="width: {% if card.progress is None %}0{% else %}{{ card.progress }}{% endif %}%"></span>
           </div>
         </div>
-        <div class="card-footer bg-transparent">
-          <a class="btn btn-outline-primary btn-sm" href="{% url 'initiative_detail' card.initiative.pk %}">查看详情</a>
+        <div class="initiative-foot">
+          <span>
+            {% if card.initiative.start_date or card.initiative.end_date %}
+              {{ card.initiative.start_date|date:"Y.m.d"|default:"…" }} — {{ card.initiative.end_date|date:"Y.m.d"|default:"…" }}
+            {% else %}
+              未设起止日期
+            {% endif %}
+          </span>
+          <span class="go">查看专页</span>
         </div>
-      </div>
-    </div>
-  {% endfor %}
-</div>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
 {% endblock %}

@@ -3,53 +3,62 @@
 {% block title %}{% if initiative %}编辑专项{% else %}新建专项{% endif %} - 专项管理系统{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-lg-8">
-    <h1 class="h4 mb-3">{% if initiative %}编辑专项：{{ initiative.name }}{% else %}新建专项{% endif %}</h1>
-
-    <div class="card mb-4">
-      <div class="card-body">
-        <form method="post" novalidate>
-          {% csrf_token %}
-          {% if form.non_field_errors %}
-            <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
-          {% endif %}
-          {% for field in form %}
-            <div class="mb-3">
-              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-              {{ field }}
-              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-            </div>
-          {% endfor %}
-          <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-primary">保存</button>
-            {% if initiative %}
-              <a class="btn btn-outline-secondary" href="{% url 'initiative_detail' initiative.pk %}">取消</a>
-            {% else %}
-              <a class="btn btn-outline-secondary" href="{% url 'initiative_list' %}">取消</a>
-            {% endif %}
-          </div>
-        </form>
-      </div>
+<div class="form-shell">
+  <div class="page-head">
+    <div class="page-head__main">
+      <nav class="crumb" aria-label="路径">
+        <a href="{% url 'initiative_list' %}">专项列表</a>
+        {% if initiative %}
+          <span class="sep">/</span>
+          <a href="{% url 'initiative_detail' initiative.pk %}">{{ initiative.name }}</a>
+        {% endif %}
+        <span class="sep">/</span>
+        <span>{% if initiative %}编辑专项{% else %}新建专项{% endif %}</span>
+      </nav>
+      <h1 class="page-title">{% if initiative %}编辑专项{% else %}新建专项{% endif %}</h1>
+      {% if initiative %}<p class="page-sub">{{ initiative.name }}</p>{% endif %}
     </div>
-
-    {% if initiative and owners_form %}
-      <div class="card">
-        <div class="card-body">
-          <h2 class="h5 card-title">Owner 管理</h2>
-          <form method="post" action="/initiatives/{{ initiative.pk }}/owners/">
-            {% csrf_token %}
-            <div class="mb-3">
-              <label class="form-label" for="{{ owners_form.owners.id_for_label }}">{{ owners_form.owners.label }}</label>
-              {{ owners_form.owners }}
-              {% for error in owners_form.owners.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-            </div>
-            <button type="submit" class="btn btn-primary">更新 Owner</button>
-          </form>
-        </div>
-      </div>
-    {% endif %}
   </div>
+
+  <div class="sheet">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="flash flash--danger mb-2" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      {% for field in form %}
+        <div class="field{% if field.name == 'background' %} field--wide{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary">保存</button>
+        {% if initiative %}
+          <a class="btn btn--outline" href="{% url 'initiative_detail' initiative.pk %}">取消</a>
+        {% else %}
+          <a class="btn btn--outline" href="{% url 'initiative_list' %}">取消</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  {% if initiative and owners_form %}
+    <div class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">Owner 管理</h2></div>
+      <p class="sheet-sub mb-2">仅系统管理员可变更 Owner；被移除的 Owner 会降级为 Member。</p>
+      <form method="post" action="/initiatives/{{ initiative.pk }}/owners/">
+        {% csrf_token %}
+        <div class="field">
+          <label for="{{ owners_form.owners.id_for_label }}">{{ owners_form.owners.label }}</label>
+          {{ owners_form.owners }}
+          {% for error in owners_form.owners.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+        <button type="submit" class="btn btn--primary">更新 Owner</button>
+      </form>
+    </div>
+  {% endif %}
 </div>
 {% endblock %}

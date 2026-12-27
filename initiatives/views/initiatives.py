@@ -76,6 +76,7 @@ def initiative_detail(request, pk):
     ]
     context = {
         "initiative": initiative,
+        "progress": initiative_progress(initiative),
         "goals": goals,
         "stats": task_stats(initiative),
         "recent_meetings": list(initiative.meetings.select_related("host")[:3]),

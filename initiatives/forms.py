@@ -118,7 +118,7 @@ class InitiativeForm(forms.ModelForm):
 
 
 class InitiativeCreateForm(InitiativeForm):
-    owners = forms.ModelMultipleChoiceField(
+    owners = UserMultipleChoiceField(
         queryset=active_user_queryset(),
         label="Owner",
         error_messages={
@@ -129,7 +129,7 @@ class InitiativeCreateForm(InitiativeForm):
 
 
 class OwnersForm(forms.Form):
-    owners = forms.ModelMultipleChoiceField(
+    owners = UserMultipleChoiceField(
         queryset=active_user_queryset(),
         label="Owner",
         error_messages={
@@ -140,7 +140,7 @@ class OwnersForm(forms.Form):
 
 
 class MemberAddForm(forms.Form):
-    user = forms.ModelChoiceField(
+    user = UserChoiceField(
         queryset=active_user_queryset(),
         label="用户",
         error_messages={
@@ -191,7 +191,7 @@ class SubGoalForm(forms.Form):
         required=False,
         label="描述",
     )
-    assignee = forms.ModelChoiceField(
+    assignee = UserChoiceField(
         queryset=active_user_queryset(),
         required=False,
         label="负责人",
@@ -234,7 +234,7 @@ class TaskCreateForm(forms.Form):
         label="所属目标",
         error_messages={"invalid_choice": "所选目标无效"},
     )
-    assignee = forms.ModelChoiceField(
+    assignee = UserChoiceField(
         queryset=active_user_queryset(),
         required=False,
         label="负责人",
