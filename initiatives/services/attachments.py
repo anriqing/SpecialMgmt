@@ -37,23 +37,29 @@ def add_attachment(*, actor, target, uploaded_file) -> Attachment:
     original_name = os.path.basename(uploaded_file.name)
     mime_type = getattr(uploaded_file, "content_type", "") or ""
     initiative = _initiative_of(target)
-    with transaction.atomic():
-        attachment = Attachment.objects.create(
-            content_type=ContentType.objects.get_for_model(target),
-            object_id=target.pk,
-            file=uploaded_file,
-            original_name=original_name,
-            size=size,
-            mime_type=mime_type,
-            uploaded_by=actor,
-        )
-        log_activity(
-            initiative=initiative,
-            actor=actor,
-            entity=target,
-            action="attachment_added",
-            summary=f"上传附件「{original_name}」",
-        )
+    attachment = None
+    try:
+        with transaction.atomic():
+            attachment = Attachment.objects.create(
+                content_type=ContentType.objects.get_for_model(target),
+                object_id=target.pk,
+                file=uploaded_file,
+                original_name=original_name,
+                size=size,
+                mime_type=mime_type,
+                uploaded_by=actor,
+            )
+            log_activity(
+                initiative=initiative,
+                actor=actor,
+                entity=target,
+                action="attachment_added",
+                summary=f"上传附件「{original_name}」",
+            )
+    except Exception:
+        if attachment is not None and attachment.file:
+            attachment.file.delete(save=False)
+        raise
     return attachment
 
 
@@ -62,6 +68,8 @@ def delete_attachment(*, actor, attachment) -> None:
         raise PermissionDenied("无权移除附件")
     target = attachment.target
     initiative = _initiative_of(target)
+    storage = attachment.file.storage
+    name = attachment.file.name
     with transaction.atomic():
         log_activity(
             initiative=initiative,
@@ -70,5 +78,6 @@ def delete_attachment(*, actor, attachment) -> None:
             action="attachment_removed",
             summary=f"移除附件「{attachment.original_name}」",
         )
-        attachment.file.delete(save=False)
         attachment.delete()
+    if name:
+        storage.delete(name)

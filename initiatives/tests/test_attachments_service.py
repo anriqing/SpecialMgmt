@@ -1,6 +1,7 @@
 import os
 import shutil
 import tempfile
+from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -70,3 +71,20 @@ class AttachmentServiceTests(TestCase):
         self.init.save()
         with self.assertRaises(PermissionDenied):
             add_attachment(actor=self.owner, target=self.task, uploaded_file=self._file())
+
+    def test_file_kept_when_row_delete_fails(self):
+        att = add_attachment(actor=self.owner, target=self.task, uploaded_file=self._file())
+        path = att.file.path
+        with patch.object(Attachment, "delete", side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                delete_attachment(actor=self.owner, attachment=att)
+        self.assertTrue(os.path.exists(path))
+        self.assertTrue(Attachment.objects.filter(pk=att.pk).exists())
+
+    def test_log_failure_on_add_leaves_no_orphan_file(self):
+        with patch("initiatives.services.attachments.log_activity", side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                add_attachment(actor=self.owner, target=self.task, uploaded_file=self._file())
+        self.assertFalse(Attachment.objects.exists())
+        leftovers = [f for _, _, files in os.walk(self.tmp) for f in files]
+        self.assertEqual(leftovers, [])
