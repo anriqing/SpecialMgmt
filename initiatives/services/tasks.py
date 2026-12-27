@@ -9,7 +9,7 @@ from initiatives.models import Goal, Meeting, Priority, Task, TaskKind, TaskStat
 from initiatives.services.history import human_diff, log_activity
 from initiatives.services.members import ensure_member
 from initiatives.services.notifications import send_assignment_email
-from initiatives.services.permissions import can_edit_initiative, can_edit_task
+from initiatives.services.permissions import can_edit_initiative, can_edit_task, can_update_task_progress
 
 User = get_user_model()
 
@@ -257,4 +257,61 @@ def update_task(*, task, actor, **fields) -> Task:
 
     if assignee_changed and new_assignee is not None:
         send_assignment_email(task)
+    return task
+
+
+def update_task_progress(*, task, actor, status, progress, note="") -> Task:
+    if not can_update_task_progress(actor, task):
+        raise PermissionDenied("无权更新该任务进展")
+    if status not in TaskStatus.values:
+        raise ValidationError("状态无效")
+    if isinstance(progress, bool) or not isinstance(progress, int) or not 0 <= progress <= 100:
+        raise ValidationError("进度必须为 0–100 的整数")
+
+    old_status = task.status
+    old_progress = task.progress
+    old = _task_snapshot(
+        title=task.title,
+        description=task.description,
+        goal=task.goal,
+        assignee=task.assignee,
+        priority=task.priority,
+        due_date=task.due_date,
+        status=old_status,
+        progress=old_progress,
+    )
+
+    new_status = status
+    new_progress = 100 if new_status == TaskStatus.DONE else progress
+    if new_status == TaskStatus.DONE:
+        new_completed_at = task.completed_at or timezone.now()
+    else:
+        new_completed_at = None
+    new = _task_snapshot(
+        title=task.title,
+        description=task.description,
+        goal=task.goal,
+        assignee=task.assignee,
+        priority=task.priority,
+        due_date=task.due_date,
+        status=new_status,
+        progress=new_progress,
+    )
+    changes = human_diff(old, new, _TASK_FIELD_LABELS)
+
+    task.status = new_status
+    task.progress = new_progress
+    task.completed_at = new_completed_at
+
+    with transaction.atomic():
+        task.save()
+        log_activity(
+            initiative=task.initiative,
+            actor=actor,
+            entity=task,
+            action="progress_updated",
+            summary=f"更新任务「{task.title}」进展",
+            changes=changes,
+            note=note,
+        )
     return task
