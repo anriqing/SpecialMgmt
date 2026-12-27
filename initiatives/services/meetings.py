@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
-from initiatives.models import Meeting, TaskKind
+from initiatives.models import Goal, Meeting, TaskKind
 from initiatives.services.history import human_diff, log_activity
 from initiatives.services.permissions import can_edit_initiative
 from initiatives.services.tasks import create_task, update_task
@@ -76,16 +76,19 @@ def _validate_fields(fields) -> dict:
     }
 
 
-def _validate_leftovers(*, meeting, leftovers):
+def _validate_leftovers(*, meeting, initiative, leftovers):
     existing = {}
     if meeting is not None:
         existing = {
             task.pk: task
-            for task in meeting.leftover_tasks.filter(kind=TaskKind.LEFTOVER).select_related("assignee")
+            for task in meeting.leftover_tasks.filter(
+                kind__in=[TaskKind.LEFTOVER, TaskKind.SUBGOAL]
+            ).select_related("assignee")
         }
     rows = list(leftovers or [])
     seen_ids = set()
     assignee_ids = set()
+    goal_ids = set()
     normalized = []
     for row in rows:
         if not isinstance(row, dict):
@@ -108,6 +111,11 @@ def _validate_leftovers(*, meeting, leftovers):
             if isinstance(assignee_id, bool) or not isinstance(assignee_id, int):
                 raise ValidationError("负责人无效")
             assignee_ids.add(assignee_id)
+        goal_id = row.get("goal_id")
+        if goal_id is not None:
+            if isinstance(goal_id, bool) or not isinstance(goal_id, int):
+                raise ValidationError("所属目标无效")
+            goal_ids.add(goal_id)
         due_date = row.get("due_date")
         if due_date is not None and not isinstance(due_date, date):
             raise ValidationError("截止日期无效")
@@ -117,6 +125,7 @@ def _validate_leftovers(*, meeting, leftovers):
                 "title": title.strip(),
                 "description": description,
                 "assignee_id": assignee_id,
+                "goal_id": goal_id,
                 "due_date": due_date,
             }
         )
@@ -136,6 +145,22 @@ def _validate_leftovers(*, meeting, leftovers):
             row["assignee"] = assignee
         else:
             row["assignee"] = None
+
+    goals = {}
+    if goal_ids:
+        goals = {
+            goal.pk: goal
+            for goal in Goal.objects.filter(pk__in=goal_ids, initiative=initiative)
+        }
+    for row in normalized:
+        goal_id = row.pop("goal_id")
+        if goal_id is not None:
+            goal = goals.get(goal_id)
+            if goal is None:
+                raise ValidationError("所属目标不属于该专项")
+            row["goal"] = goal
+        else:
+            row["goal"] = None
     return normalized, existing
 
 
@@ -164,7 +189,9 @@ def save_meeting(*, actor, initiative, meeting: Meeting | None = None, fields: d
     with transaction.atomic():
         if meeting is not None and (not isinstance(meeting, Meeting) or meeting.initiative_id != initiative.id):
             raise ValidationError("会议不属于该专项")
-        rows, existing = _validate_leftovers(meeting=meeting, leftovers=leftovers)
+        rows, existing = _validate_leftovers(
+            meeting=meeting, initiative=initiative, leftovers=leftovers
+        )
 
         if meeting is None:
             meeting = Meeting.objects.create(
@@ -229,13 +256,15 @@ def save_meeting(*, actor, initiative, meeting: Meeting | None = None, fields: d
                 )
 
         for row in rows:
+            goal = row["goal"]
             if row["id"] is None:
                 create_task(
                     initiative=initiative,
                     actor=actor,
-                    kind=TaskKind.LEFTOVER,
+                    kind=TaskKind.SUBGOAL if goal is not None else TaskKind.LEFTOVER,
                     title=row["title"],
                     description=row["description"],
+                    goal=goal,
                     meeting=meeting,
                     assignee=row["assignee"],
                     due_date=row["due_date"],
@@ -252,6 +281,13 @@ def save_meeting(*, actor, initiative, meeting: Meeting | None = None, fields: d
                 updates["assignee"] = row["assignee"]
             if task.due_date != row["due_date"]:
                 updates["due_date"] = row["due_date"]
+            if goal is not None:
+                if task.kind != TaskKind.SUBGOAL or task.goal_id != goal.pk:
+                    updates["kind"] = TaskKind.SUBGOAL
+                    updates["goal"] = goal
+            elif task.kind != TaskKind.LEFTOVER or task.goal_id is not None:
+                updates["kind"] = TaskKind.LEFTOVER
+                updates["goal"] = None
             if updates:
                 update_task(task=task, actor=actor, **updates)
 

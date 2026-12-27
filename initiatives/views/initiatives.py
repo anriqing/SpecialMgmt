@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from initiatives.forms import InitiativeCreateForm, InitiativeForm, OwnersForm
-from initiatives.models import Attachment, Initiative, Role, TaskKind, TaskStatus
+from initiatives.models import Attachment, Initiative, Role, TaskStatus
 from initiatives.services.initiatives import (
     create_initiative,
     set_archived,
@@ -54,7 +54,7 @@ def initiative_detail(request, pk):
         for goal in initiative.goals.all()
     ]
     leftover_tasks = list(
-        initiative.tasks.filter(kind=TaskKind.LEFTOVER)
+        initiative.tasks.filter(meeting__isnull=False)
         .exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELLED])
         .select_related("assignee")
         .order_by(F("due_date").asc(nulls_last=True), "id")[:5]

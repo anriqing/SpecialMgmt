@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 
 from initiatives.forms import MeetingForm, parse_leftover_rows
-from initiatives.models import Attachment, Initiative, Meeting
+from initiatives.models import Attachment, Initiative, Meeting, TaskKind
 from initiatives.services.meetings import save_meeting
 from initiatives.services.permissions import (
     can_delete_attachment,
@@ -35,6 +35,7 @@ def _leftover_rows(meeting) -> list[dict]:
             "description": task.description,
             "assignee_id": task.assignee_id,
             "due_date": task.due_date,
+            "goal_id": task.goal_id if task.kind == TaskKind.SUBGOAL else None,
         }
         for task in meeting.leftover_tasks.order_by("id")
     ]
@@ -85,7 +86,7 @@ def meeting_create(request, pk):
     if not can_edit_initiative(request.user, initiative):
         raise PermissionDenied("无权在该专项创建会议纪要")
     if request.method == "POST":
-        form = MeetingForm(request.POST)
+        form = MeetingForm(request.POST, initiative=initiative)
         leftover_rows = []
         if form.is_valid():
             try:
@@ -106,7 +107,7 @@ def meeting_create(request, pk):
                     messages.success(request, "会议纪要已创建")
                     return redirect("meeting_detail", pk=meeting.pk)
     else:
-        form = MeetingForm()
+        form = MeetingForm(initiative=initiative)
         leftover_rows = []
     context = {
         "form": form,
@@ -124,7 +125,7 @@ def meeting_edit(request, pk):
     if not can_edit_initiative(request.user, initiative):
         raise PermissionDenied("无权编辑该会议纪要")
     if request.method == "POST":
-        form = MeetingForm(request.POST, meeting=meeting)
+        form = MeetingForm(request.POST, meeting=meeting, initiative=initiative)
         leftover_rows = []
         if form.is_valid():
             try:
@@ -158,6 +159,7 @@ def meeting_edit(request, pk):
                 "conclusions": meeting.conclusions,
             },
             meeting=meeting,
+            initiative=initiative,
         )
         leftover_rows = _leftover_rows(meeting)
     context = {

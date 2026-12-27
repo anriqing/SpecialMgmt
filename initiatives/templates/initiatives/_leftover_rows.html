@@ -7,6 +7,15 @@
           <label>标题</label>
           <input type="text" name="leftover_title" value="{{ row.title|default_if_none:'' }}" maxlength="200" placeholder="要跟进的事项">
         </div>
+        <div class="mini-field lf-goal">
+          <label>所属目标（设为子目标）</label>
+          <select name="leftover_goal">
+            <option value="">— 不设为子目标 —</option>
+            {% for option in form.goal_options %}
+              <option value="{{ option.pk }}" {% if row.goal_id == option.pk %}selected{% endif %}>{{ option.title }}</option>
+            {% endfor %}
+          </select>
+        </div>
         <div class="mini-field lf-assignee">
           <label>负责人</label>
           <select name="leftover_assignee">
@@ -39,6 +48,15 @@
     <div class="mini-field lf-title">
       <label>标题</label>
       <input type="text" name="leftover_title" value="" maxlength="200" placeholder="要跟进的事项">
+    </div>
+    <div class="mini-field lf-goal">
+      <label>所属目标（设为子目标）</label>
+      <select name="leftover_goal">
+        <option value="">— 不设为子目标 —</option>
+        {% for option in form.goal_options %}
+          <option value="{{ option.pk }}">{{ option.title }}</option>
+        {% endfor %}
+      </select>
     </div>
     <div class="mini-field lf-assignee">
       <label>负责人</label>

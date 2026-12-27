@@ -45,6 +45,7 @@ _LEFTOVER_KEYS = (
     "leftover_description",
     "leftover_assignee",
     "leftover_due_date",
+    "leftover_goal",
 )
 
 
@@ -66,12 +67,13 @@ def parse_leftover_rows(data) -> list[dict]:
         raw_values = [values[index] if index < len(values) else "" for values in columns]
         if not any(str(value).strip() for value in raw_values):
             continue
-        id_raw, title_raw, description, assignee_raw, due_raw = raw_values
+        id_raw, title_raw, description, assignee_raw, due_raw, goal_raw = raw_values
         title = title_raw.strip()
         if not title:
             raise ValidationError("遗留事项标题不能为空")
         leftover_id = _parse_optional_int(id_raw, "遗留事项标识无效")
         assignee_id = _parse_optional_int(assignee_raw, "遗留事项负责人无效")
+        goal_id = _parse_optional_int(str(goal_raw), "遗留事项所属目标无效")
         due_raw = due_raw.strip()
         if due_raw:
             try:
@@ -87,6 +89,7 @@ def parse_leftover_rows(data) -> list[dict]:
                 "description": description,
                 "assignee_id": assignee_id,
                 "due_date": due_date,
+                "goal_id": goal_id,
             }
         )
     return rows
@@ -391,8 +394,9 @@ class MeetingForm(forms.Form):
         error_messages={"required": "请填写会议结论"},
     )
 
-    def __init__(self, *args, meeting=None, **kwargs):
+    def __init__(self, *args, meeting=None, initiative=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self._goals = initiative.goals.all() if initiative is not None else Goal.objects.none()
         host_id = meeting.host_id if meeting is not None else None
         attendee_ids = (
             list(meeting.attendees.values_list("pk", flat=True))
@@ -416,3 +420,6 @@ class MeetingForm(forms.Form):
             {"pk": user.pk, "label": user_label(user)}
             for user in user_queryset_with_current(self._leftover_assignee_ids)
         ]
+
+    def goal_options(self):
+        return [{"pk": goal.pk, "title": goal.title} for goal in self._goals]

@@ -14,6 +14,7 @@ from initiatives.services.permissions import can_edit_initiative, can_edit_task,
 User = get_user_model()
 
 _TASK_FIELD_LABELS = {
+    "kind": "类型",
     "title": "标题",
     "description": "描述",
     "goal": "所属目标",
@@ -47,8 +48,8 @@ def _validate_task_fields(*, kind, title, description, goal, meeting, assignee, 
 
     if kind == TaskKind.LEFTOVER and meeting is None:
         raise ValidationError("遗留事项必须关联来源会议")
-    if kind != TaskKind.LEFTOVER and meeting is not None:
-        raise ValidationError("只有遗留事项可以关联来源会议")
+    if kind not in (TaskKind.LEFTOVER, TaskKind.SUBGOAL) and meeting is not None:
+        raise ValidationError("只有遗留事项或子目标可以关联来源会议")
     if meeting is not None and (not isinstance(meeting, Meeting) or meeting.initiative_id != initiative.id):
         raise ValidationError("来源会议不属于该专项")
 
@@ -112,8 +113,9 @@ def create_task(
     return task
 
 
-def _task_snapshot(*, title, description, goal, assignee, priority, due_date, status, progress) -> dict:
+def _task_snapshot(*, kind, title, description, goal, assignee, priority, due_date, status, progress) -> dict:
     return {
+        "kind": TaskKind(kind).label,
         "title": title,
         "description": description,
         "goal": goal.title if goal is not None else None,
@@ -146,6 +148,15 @@ def update_task(*, task, actor, **fields) -> Task:
         if not isinstance(description, str):
             raise ValidationError("任务描述无效")
         changes_in["description"] = description
+    if "kind" in changes_in:
+        kind = changes_in["kind"]
+        if kind not in TaskKind.values:
+            raise ValidationError("任务类型无效")
+        if kind != task.kind:
+            if task.meeting_id is None:
+                raise ValidationError("只有会议遗留事项可以调整是否作为子目标")
+            if kind not in (TaskKind.SUBGOAL, TaskKind.LEFTOVER):
+                raise ValidationError("只能在遗留事项与子目标之间切换")
     if "priority" in changes_in and changes_in["priority"] not in Priority.values:
         raise ValidationError("优先级无效")
     if "status" in changes_in and changes_in["status"] not in TaskStatus.values:
@@ -166,16 +177,23 @@ def update_task(*, task, actor, **fields) -> Task:
         goal = changes_in["goal"]
         if goal is not None and not isinstance(goal, Goal):
             raise ValidationError("所属目标无效")
-        if task.kind == TaskKind.SUBGOAL and goal is None:
-            raise ValidationError("子目标任务必须选择所属目标")
         if goal is not None and goal.initiative_id != task.initiative_id:
             raise ValidationError("所属目标不属于该专项")
+
+    new_kind = changes_in.get("kind", task.kind)
+    new_goal_checked = changes_in.get("goal", task.goal)
+    if "kind" in changes_in or "goal" in changes_in:
+        if new_kind == TaskKind.SUBGOAL and new_goal_checked is None:
+            raise ValidationError("子目标任务必须选择所属目标")
+        if new_kind == TaskKind.LEFTOVER and new_goal_checked is not None:
+            raise ValidationError("遗留事项不作为子目标时不能保留所属目标")
 
     old_goal = task.goal
     old_assignee = task.assignee
     old_status = task.status
     old_progress = task.progress
     old = _task_snapshot(
+        kind=task.kind,
         title=task.title,
         description=task.description,
         goal=old_goal,
@@ -202,6 +220,7 @@ def update_task(*, task, actor, **fields) -> Task:
         new_completed_at = None
 
     new = _task_snapshot(
+        kind=new_kind,
         title=new_title,
         description=new_description,
         goal=new_goal,
@@ -232,6 +251,7 @@ def update_task(*, task, actor, **fields) -> Task:
         action = "updated"
         summary = f"更新任务「{new_title}」"
 
+    task.kind = new_kind
     task.title = new_title
     task.description = new_description
     task.goal = new_goal
@@ -271,6 +291,7 @@ def update_task_progress(*, task, actor, status, progress, note="") -> Task:
     old_status = task.status
     old_progress = task.progress
     old = _task_snapshot(
+        kind=task.kind,
         title=task.title,
         description=task.description,
         goal=task.goal,
@@ -288,6 +309,7 @@ def update_task_progress(*, task, actor, status, progress, note="") -> Task:
     else:
         new_completed_at = None
     new = _task_snapshot(
+        kind=task.kind,
         title=task.title,
         description=task.description,
         goal=task.goal,

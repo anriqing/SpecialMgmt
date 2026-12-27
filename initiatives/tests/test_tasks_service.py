@@ -83,9 +83,30 @@ class TaskServiceTests(TestCase):
     def test_unknown_field_and_invalid_progress_rejected(self):
         t = create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="x")
         with self.assertRaises(TypeError):
-            update_task(task=t, actor=self.owner, kind=TaskKind.SUBGOAL)
+            update_task(task=t, actor=self.owner, meeting=self.meeting)
         with self.assertRaises(ValidationError):
             update_task(task=t, actor=self.owner, progress=101)
+
+    def test_subgoal_can_reference_meeting_and_non_meeting_task_cannot_change_kind(self):
+        t = create_task(
+            initiative=self.init, actor=self.owner, kind=TaskKind.SUBGOAL,
+            goal=self.goal, meeting=self.meeting, title="兼子目标",
+        )
+        self.assertEqual((t.kind, t.goal_id, t.meeting_id), (TaskKind.SUBGOAL, self.goal.pk, self.meeting.pk))
+        other = create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="o", goal=self.goal)
+        with self.assertRaises(ValidationError):
+            update_task(task=other, actor=self.owner, kind=TaskKind.SUBGOAL)
+
+    def test_meeting_leftover_can_toggle_subgoal(self):
+        t = create_task(initiative=self.init, actor=self.owner, kind=TaskKind.LEFTOVER, meeting=self.meeting, title="x")
+        update_task(task=t, actor=self.owner, kind=TaskKind.SUBGOAL, goal=self.goal)
+        t.refresh_from_db()
+        self.assertEqual((t.kind, t.goal_id, t.meeting_id), (TaskKind.SUBGOAL, self.goal.pk, self.meeting.pk))
+        update_task(task=t, actor=self.owner, kind=TaskKind.LEFTOVER, goal=None)
+        t.refresh_from_db()
+        self.assertEqual((t.kind, t.goal_id), (TaskKind.LEFTOVER, None))
+        with self.assertRaises(ValidationError):
+            update_task(task=t, actor=self.owner, kind=TaskKind.SUBGOAL)
 
     def test_archived_initiative_blocks_owner_update(self):
         t = create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="x")

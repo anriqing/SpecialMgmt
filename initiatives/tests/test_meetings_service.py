@@ -4,8 +4,9 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from accounts.models import User
-from initiatives.models import ActivityLog, Initiative, Membership, Role, TaskKind, TaskStatus
+from initiatives.models import ActivityLog, Goal, Initiative, Membership, Role, TaskKind, TaskStatus
 from initiatives.services.meetings import save_meeting
+from initiatives.services.progress import goal_progress
 from initiatives.services.tasks import create_task, update_task, update_task_progress
 
 
@@ -90,3 +91,42 @@ class SaveMeetingTests(TestCase):
             save_meeting(actor=self.owner, initiative=self.init, meeting=m,
                          fields=self._fields(conclusions="结论3"),
                          leftovers=[self._row(id=t.pk, assignee_id=other.pk)])
+
+    def test_leftover_with_goal_is_subgoal_in_single_task_record(self):
+        goal = Goal.objects.create(initiative=self.init, title="G", created_by=self.owner)
+        m = save_meeting(actor=self.owner, initiative=self.init, fields=self._fields(),
+                         leftovers=[self._row(title="兼子目标", goal_id=goal.pk)])
+        t = m.leftover_tasks.get()
+        self.assertEqual((t.kind, t.goal_id, t.meeting_id), (TaskKind.SUBGOAL, goal.pk, m.pk))
+        self.assertEqual(self.init.tasks.filter(title="兼子目标").count(), 1)
+        update_task_progress(task=t, actor=self.member, status=TaskStatus.IN_PROGRESS, progress=50)
+        self.assertEqual(goal_progress(goal), 50)
+
+    def test_edit_leftover_goal_toggles_subgoal_and_keeps_single_task(self):
+        goal = Goal.objects.create(initiative=self.init, title="G", created_by=self.owner)
+        m = save_meeting(actor=self.owner, initiative=self.init, fields=self._fields(), leftovers=[self._row()])
+        t = m.leftover_tasks.get()
+        update_task_progress(task=t, actor=self.member, status=TaskStatus.IN_PROGRESS, progress=40)
+
+        save_meeting(actor=self.owner, initiative=self.init, meeting=m,
+                     fields=self._fields(conclusions="结论2"),
+                     leftovers=[self._row(id=t.pk, goal_id=goal.pk)])
+        t.refresh_from_db()
+        self.assertEqual((t.kind, t.goal_id, t.progress), (TaskKind.SUBGOAL, goal.pk, 40))
+        self.assertEqual(self.init.tasks.filter(title="补充方案").count(), 1)
+        self.assertEqual(goal_progress(goal), 40)
+
+        save_meeting(actor=self.owner, initiative=self.init, meeting=m,
+                     fields=self._fields(conclusions="结论3"),
+                     leftovers=[self._row(id=t.pk, goal_id=None)])
+        t.refresh_from_db()
+        self.assertEqual((t.kind, t.goal_id), (TaskKind.LEFTOVER, None))
+        self.assertIsNone(goal_progress(goal))
+
+    def test_leftover_goal_must_belong_to_initiative(self):
+        other_init = Initiative.objects.create(name="B", created_by=self.admin)
+        other_goal = Goal.objects.create(initiative=other_init, title="OG", created_by=self.admin)
+        with self.assertRaises(ValidationError):
+            save_meeting(actor=self.owner, initiative=self.init, fields=self._fields(),
+                         leftovers=[self._row(title="非法", goal_id=other_goal.pk)])
+        self.assertFalse(self.init.tasks.exists())

@@ -1,6 +1,6 @@
 from django.test import TestCase
 from accounts.models import User
-from initiatives.models import Initiative, Meeting, Membership, Role, Task, TaskKind, TaskStatus
+from initiatives.models import Goal, Initiative, Meeting, Membership, Role, Task, TaskKind, TaskStatus
 from initiatives.services.initiatives import create_initiative
 from initiatives.services.meetings import save_meeting
 from initiatives.services.tasks import update_task_progress
@@ -33,6 +33,25 @@ class MeetingViewTests(TestCase):
         self.assertContains(resp, "结论1")
         self.assertContains(resp, "补充方案")
         self.assertEqual(self.client.get(f"/initiatives/{self.init.pk}/meetings/").status_code, 200)
+
+    def test_leftover_can_be_set_as_subgoal_and_shown_once(self):
+        goal = Goal.objects.create(initiative=self.init, title="接口优化", created_by=self.owner)
+        self.client.force_login(self.owner)
+        resp = self.client.post(
+            f"/initiatives/{self.init.pk}/meetings/new/",
+            self._post(leftover_goal=[str(goal.pk)]),
+        )
+        m = Meeting.objects.get(initiative=self.init, title="启动会")
+        self.assertRedirects(resp, f"/meetings/{m.pk}/")
+        t = m.leftover_tasks.get()
+        self.assertEqual((t.kind, t.goal_id, t.meeting_id), (TaskKind.SUBGOAL, goal.pk, m.pk))
+
+        tasks_resp = self.client.get(f"/initiatives/{self.init.pk}/tasks/")
+        self.assertEqual([x.pk for x in tasks_resp.context["tasks"]], [t.pk])
+        goals_resp = self.client.get(f"/initiatives/{self.init.pk}/goals/")
+        self.assertContains(goals_resp, "补充方案")
+        edit_resp = self.client.get(f"/meetings/{m.pk}/edit/")
+        self.assertContains(edit_resp, f'<option value="{goal.pk}" selected>')
 
     def test_member_cannot_create_or_edit(self):
         self.client.force_login(self.member)
