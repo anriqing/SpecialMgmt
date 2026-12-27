@@ -6,7 +6,9 @@ from django.core.paginator import Paginator
 from django.db.models import F, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
 from initiatives.forms import (
@@ -41,6 +43,19 @@ def _param(params, key) -> str:
     if value is None:
         return ""
     return str(value).strip()
+
+
+def _safe_next(request, candidate: str) -> str:
+    candidate = (candidate or "").strip()
+    if not candidate or not candidate.startswith("/") or candidate.startswith("//"):
+        return ""
+    if url_has_allowed_host_and_scheme(
+        candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return candidate
+    return ""
 
 
 def _filtered_tasks(initiative, params):
@@ -153,11 +168,43 @@ def task_detail(request, pk):
 
 
 @login_required
+def task_drawer(request, pk):
+    task = get_object_or_404(
+        Task.objects.select_related("initiative", "goal", "meeting", "assignee", "created_by"),
+        pk=pk,
+    )
+    initiative = task.initiative
+    can_edit = can_edit_task(request.user, task)
+    can_update = can_update_task_progress(request.user, task)
+    return_to = _safe_next(request, _param(request.GET, "next"))
+    if not return_to:
+        return_to = reverse("task_list", args=[initiative.pk])
+    context = {
+        "task": task,
+        "initiative": initiative,
+        "can_edit": can_edit,
+        "can_update": can_update,
+        "return_to": return_to,
+        "edit_form": TaskEditForm(instance=task, initiative=initiative) if can_edit else None,
+        "progress_form": (
+            TaskProgressForm(initial={"status": task.status, "progress": task.progress})
+            if can_update and not can_edit
+            else None
+        ),
+    }
+    return render(request, "initiatives/_task_drawer.html", context)
+
+
+@login_required
 def task_edit(request, pk):
     task = get_object_or_404(Task.objects.select_related("initiative"), pk=pk)
     initiative = task.initiative
     if not can_edit_task(request.user, task):
         raise PermissionDenied("无权编辑该任务")
+    return_to = _safe_next(
+        request,
+        request.POST.get("next") or request.GET.get("next") or "",
+    )
     if request.method == "POST":
         form = TaskEditForm(
             request.POST, instance=Task.objects.get(pk=pk), initiative=initiative
@@ -182,10 +229,17 @@ def task_edit(request, pk):
                 form.add_error(None, "; ".join(exc.messages))
             else:
                 messages.success(request, "任务已更新")
+                if return_to:
+                    return redirect(return_to)
                 return redirect("task_detail", pk=pk)
     else:
         form = TaskEditForm(instance=task, initiative=initiative)
-    context = {"form": form, "task": task, "initiative": initiative}
+    context = {
+        "form": form,
+        "task": task,
+        "initiative": initiative,
+        "return_to": return_to,
+    }
     return render(request, "initiatives/task_form.html", context)
 
 
@@ -242,8 +296,12 @@ def task_progress(request, pk):
             messages.success(request, "进展已更新")
     else:
         messages.error(request, _first_error(form))
-    if request.POST.get("next") == "my":
+    next_raw = (request.POST.get("next") or "").strip()
+    if next_raw == "my":
         return redirect("/my-tasks/")
+    next_url = _safe_next(request, next_raw)
+    if next_url:
+        return redirect(next_url)
     return redirect("task_detail", pk=pk)
 
 

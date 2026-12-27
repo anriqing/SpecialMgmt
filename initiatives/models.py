@@ -51,6 +51,9 @@ class Initiative(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def __str__(self):
+        return self.name
+
 
 class Membership(models.Model):
     initiative = models.ForeignKey(Initiative, on_delete=models.CASCADE, related_name="memberships")
@@ -77,6 +80,9 @@ class Goal(models.Model):
 
     class Meta:
         ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.title
 
 
 class Meeting(models.Model):
@@ -110,6 +116,9 @@ class Meeting(models.Model):
 
     class Meta:
         ordering = ["-held_at", "-id"]
+
+    def __str__(self):
+        return self.title
 
 
 class Task(models.Model):
@@ -148,6 +157,9 @@ class Task(models.Model):
             models.Index(fields=["assignee"]),
             models.Index(fields=["due_date"]),
         ]
+
+    def __str__(self):
+        return self.title
 
     @property
     def is_overdue(self) -> bool:

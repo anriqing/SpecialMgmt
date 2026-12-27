@@ -107,21 +107,38 @@
         <a class="sheet-link" href="/initiatives/{{ initiative.pk }}/tasks/">全部任务</a>
       </div>
       {% if leftover_tasks %}
+        <p class="drawer-tip">点击任务即可在当前页打开更新抽屉，无需跳转到任务详情页</p>
         <ul class="row-list">
           {% for task in leftover_tasks %}
             <li class="row-item">
-              <div class="row-main">
-                <a class="row-title" href="/tasks/{{ task.pk }}/">{{ task.title }}</a>
-                <div class="row-meta">
-                  {% if task.assignee %}<span>{{ task.assignee.label }}</span>{% endif %}
-                  {% if task.due_date %}
-                    <span class="{% if task.is_overdue %}is-danger{% endif %}">{% if task.is_overdue %}已逾期 · {% endif %}{{ task.due_date|date:"Y-m-d" }}</span>
+              <div class="row-main task-row-main">
+                <a class="row-title task-row-title" href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
+                <div class="row-meta task-row-meta">
+                  {% if task.assignee %}
+                    <span class="person">
+                      <span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label|slice:":1" }}</span>
+                      <span>{{ task.assignee.label }}</span>
+                    </span>
                   {% endif %}
+                  <span class="tag tag--kind">{{ task.get_kind_display }}</span>
+                  {% if task.goal %}<span title="{{ task.goal.title }}">目标：{{ task.goal.title }}</span>{% endif %}
+                  {% if task.due_date %}
+                    <span class="{% if task.is_overdue %}is-danger{% endif %}">{{ task.due_date|date:"Y-m-d" }}</span>
+                  {% endif %}
+                </div>
+                <div class="meter-row task-inline-meter">
+                  <div class="meter{% if task.is_overdue %} meter--overdue{% endif %}">
+                    <span style="width: {{ task.progress }}%"></span>
+                  </div>
+                  <span class="meter-val">{{ task.progress }}%</span>
                 </div>
               </div>
               <div class="row-side">
                 <span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span>
                 {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
+                <button type="button" class="icon-btn" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="更新任务">
+                  <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+                </button>
               </div>
             </li>
           {% endfor %}

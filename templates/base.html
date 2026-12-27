@@ -69,8 +69,20 @@
       </div>
     </main>
   </div>
+  <dialog class="drawer-dialog" id="task-drawer" aria-label="任务更新抽屉">
+    <div class="drawer-shell" data-task-drawer-content>
+      <div class="drawer-top">
+        <div class="drawer-kicker"><span class="tag tag--kind">任务</span></div>
+        <button type="button" class="drawer-close" data-drawer-close aria-label="关闭任务抽屉">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="drawer-scroll"><p class="empty drawer-loading">正在加载任务…</p></div>
+    </div>
+  </dialog>
 {% else %}
   {% block auth_content %}{% endblock %}
 {% endif %}
+<script src="{% static 'js/app.js' %}" defer></script>
 </body>
 </html>

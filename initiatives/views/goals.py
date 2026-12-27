@@ -5,8 +5,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from initiatives.forms import GoalForm, SubGoalForm
-from initiatives.models import Goal, Initiative, TaskKind
-from initiatives.services.goals import create_goal, update_goal
+from initiatives.models import Goal, Initiative, Task, TaskKind
+from initiatives.services.goals import create_goal, delete_goal, delete_subgoal, update_goal
 from initiatives.services.permissions import can_edit_initiative
 from initiatives.services.progress import goal_progress
 from initiatives.services.tasks import create_task
@@ -22,14 +22,17 @@ def _first_error(form) -> str:
 @login_required
 def goal_list(request, pk):
     initiative = get_object_or_404(Initiative, pk=pk)
-    rows = [
-        {
-            "goal": goal,
-            "progress": goal_progress(goal),
-            "subgoals": goal.tasks.filter(kind=TaskKind.SUBGOAL).select_related("assignee"),
-        }
-        for goal in initiative.goals.all()
-    ]
+    rows = []
+    for goal in initiative.goals.all():
+        subgoals = list(goal.tasks.filter(kind=TaskKind.SUBGOAL).select_related("assignee"))
+        rows.append(
+            {
+                "goal": goal,
+                "progress": goal_progress(goal),
+                "subgoals": subgoals,
+                "subgoal_count": len(subgoals),
+            }
+        )
     context = {
         "initiative": initiative,
         "rows": rows,
@@ -81,6 +84,58 @@ def goal_edit(request, pk):
         form = GoalForm(instance=goal)
     context = {"form": form, "goal": goal, "initiative": goal.initiative}
     return render(request, "initiatives/goal_form.html", context)
+
+
+@login_required
+@require_http_methods(["POST"])
+def goal_delete(request, pk):
+    goal = get_object_or_404(Goal.objects.select_related("initiative"), pk=pk)
+    initiative_id = goal.initiative_id
+    if not can_edit_initiative(request.user, goal.initiative):
+        raise PermissionDenied("无权删除该目标")
+    delete_subgoals = request.POST.get("subgoal_action") == "delete"
+    try:
+        result = delete_goal(
+            goal=goal,
+            actor=request.user,
+            delete_subgoals=delete_subgoals,
+        )
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        if result["deleted_subgoals"]:
+            messages.success(
+                request,
+                f"已删除目标「{result['title']}」及 {result['deleted_subgoals']} 个子目标",
+            )
+        elif result["kept_subgoals"]:
+            messages.success(
+                request,
+                f"已删除目标「{result['title']}」，{result['kept_subgoals']} 个子目标已保留并解除目标关联",
+            )
+        else:
+            messages.success(request, f"已删除目标「{result['title']}」")
+    return redirect("goal_list", pk=initiative_id)
+
+
+@login_required
+@require_http_methods(["POST"])
+def subgoal_delete(request, pk):
+    task = get_object_or_404(
+        Task.objects.select_related("initiative", "goal"),
+        pk=pk,
+        kind=TaskKind.SUBGOAL,
+    )
+    initiative_id = task.initiative_id
+    if not can_edit_initiative(request.user, task.initiative):
+        raise PermissionDenied("无权删除该子目标")
+    try:
+        result = delete_subgoal(task=task, actor=request.user)
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+    else:
+        messages.success(request, f"已删除子目标「{result['title']}」")
+    return redirect("goal_list", pk=initiative_id)
 
 
 @login_required

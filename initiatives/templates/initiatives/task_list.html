@@ -13,7 +13,7 @@
       <span>任务列表</span>
     </nav>
     <h1 class="page-title">任务列表</h1>
-    <p class="page-sub">筛选、查看并导出该专项的全部任务</p>
+    <p class="page-sub">筛选、查看并更新该专项的全部任务；点击任务即可在侧边抽屉中更新</p>
   </div>
   <div class="page-actions">
     {% if can_edit %}
@@ -79,29 +79,43 @@
 <section class="sheet">
   {% if tasks %}
     <div class="table-wrap">
-      <table class="ledger ledger--wide">
+      <table class="ledger task-table">
         <thead>
           <tr>
-            <th>类型</th>
-            <th>标题</th>
-            <th>目标</th>
-            <th>负责人</th>
-            <th>状态</th>
-            <th>进度%</th>
-            <th>优先级</th>
-            <th>截止日期</th>
-            <th>更新时间</th>
+            <th class="task-col-title">任务</th>
+            <th class="task-col-assignee">负责人</th>
+            <th class="task-col-due">截止日期</th>
+            <th class="task-col-priority">优先级</th>
+            <th class="task-col-status">状态</th>
+            <th class="task-col-progress">进度</th>
+            <th class="task-col-updated">更新时间</th>
+            <th class="task-col-action"><span class="sr-only">操作</span></th>
           </tr>
         </thead>
         <tbody>
           {% for task in tasks %}
-            <tr>
-              <td><span class="tag tag--kind">{{ task.get_kind_display }}</span></td>
-              <td><a href="/tasks/{{ task.pk }}/">{{ task.title }}</a></td>
-              <td class="is-muted">{% if task.goal %}{{ task.goal.title }}{% else %}—{% endif %}</td>
-              <td>{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</td>
-              <td><span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span></td>
-              <td class="is-num">{{ task.progress }}%</td>
+            <tr class="task-row" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}">
+              <td class="task-col-title">
+                <a class="task-row-title" href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
+                <div class="task-row-sub">
+                  <span class="tag tag--kind">{{ task.get_kind_display }}</span>
+                  {% if task.goal %}<span class="task-row-goal" title="{{ task.goal.title }}">目标：{{ task.goal.title }}</span>{% endif %}
+                  {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
+                </div>
+              </td>
+              <td>
+                {% if task.assignee %}
+                  <span class="person">
+                    <span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label|slice:":1" }}</span>
+                    <span class="person-name" title="{{ task.assignee.label }}">{{ task.assignee.label }}</span>
+                  </span>
+                {% else %}
+                  <span class="is-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="is-num{% if task.is_overdue %} is-danger{% endif %}">
+                {% if task.due_date %}{{ task.due_date|date:"Y-m-d" }}{% else %}—{% endif %}
+              </td>
               <td>
                 {% if task.priority == "high" %}
                   <span class="tag tag--high">{{ task.get_priority_display }}</span>
@@ -111,12 +125,21 @@
                   <span class="tag tag--low">{{ task.get_priority_display }}</span>
                 {% endif %}
               </td>
-              <td class="is-num{% if task.is_overdue %} is-danger{% endif %}">
-                {% if task.due_date %}
-                  {{ task.due_date|date:"Y-m-d" }}{% if task.is_overdue %} <span class="stamp stamp--overdue">逾期</span>{% endif %}
-                {% else %}—{% endif %}
+              <td><span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span></td>
+              <td>
+                <div class="meter-row task-meter">
+                  <div class="meter{% if task.is_overdue %} meter--overdue{% endif %}">
+                    <span style="width: {{ task.progress }}%"></span>
+                  </div>
+                  <span class="meter-val">{{ task.progress }}%</span>
+                </div>
               </td>
               <td class="is-num is-muted">{{ task.updated_at|date:"Y-m-d H:i" }}</td>
+              <td class="task-cell-action">
+                <button type="button" class="icon-btn" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="打开任务">
+                  <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+                </button>
+              </td>
             </tr>
           {% endfor %}
         </tbody>

@@ -50,7 +50,8 @@
 | 正文字体 | `--sans` | 系统中文无衬线字体栈 | 不加载外部字体 |
 | 等宽数字字体 | `--mono` | Cascadia Mono / Consolas 等 | 仅 ID、代码等少量场景 |
 | 侧栏宽度 | `--rail-w` | `228px` | 应用外壳 |
-| 页面最大宽度 | `--page-max` | `1240px` | 主内容区 |
+| 页面最大宽度 | `--page-max` | `1680px` | 主内容区（1920 桌面下正文更宽） |
+| 表单最大宽度 | `--form-max` | `1080px` | `.form-shell` 表单页容器 |
 
 ### 色彩分工原则
 
@@ -73,7 +74,7 @@
 ## 4. 布局与间距
 
 - 应用外壳：`.shell` = 固定左侧栏 `.rail`（`228px`） + 主内容区 `.main`。
-- 页面容器：`.page` 最大 `1240px`，内边距 `24px 30px 44px`。
+- 页面容器：`.page` 最大 `1680px`，内边距 `24px 30px 44px`。
 - 顶部标题区：`.page-head`（左：面包屑 / 标题 / 副标题；右：`.page-actions`）。
 - 卡片：`.sheet`，白底、1px 边框、`12px` 圆角、内边距 `18px 22px 20px`，卡片间距 `18px`。
 - 两栏：`.layout-split` = 主列 + `336px` 右栏，间距 `18px`。
@@ -86,8 +87,12 @@
 |---|---|---|
 | 页面标题区 | `.page-head` `.page-head__main` `.crumb` `.page-title` `.page-sub` `.page-actions` | 标准页面顶部 |
 | 卡片 | `.sheet` `.sheet-head` `.sheet-title` `.sheet-link` `.sheet-sub` | 内容容器 |
-| 按钮 | `.btn` + `.btn--primary` / `.btn--outline` / `.btn--danger` / `.btn--ghost`，尺寸 `.btn--sm`、`.btn--block` | 主按钮每区一个 |
+| 按钮 | `.btn` + `.btn--primary` / `.btn--outline` / `.btn--danger` / `.btn--danger-solid` / `.btn--ghost`，尺寸 `.btn--sm`、`.btn--block` | 主按钮每区一个；`--danger-solid` 仅用于确认删除弹窗 |
 | 表格 | `.table-wrap` `.ledger` `.ledger--compact` `.ledger--wide` | 台账列表；状态用 `.stamp` |
+| 任务台账 | `.task-table` `.task-row` `.task-row-title` `.task-row-sub` `.task-meter` `.icon-btn` | Teambition 风格任务列表；标题单行省略，列宽固定 |
+| 更新抽屉 | `.drawer-dialog` `.drawer-shell` `.drawer-top` `.drawer-scroll` `.task-prop-grid` `.task-props` `.drawer-actions` | 任务列表/专项主页内更新任务 |
+| 进度控件 | `.progress-control` `.progress-number`（模板 `_progress_control.html`） | 滑块 + 数字；状态改为已完成时由 `static/js/app.js` 自动置 100 并只读 |
+| 确认弹窗 | `.modal` `.modal-card` `.modal-head` `.modal-body` `.modal-foot` `.choice-card` | 删除目标/子目标等不可逆操作 |
 | 状态胶囊 | `.stamp` + `.stamp--not_started` / `.stamp--in_progress` / `.stamp--done` / `.stamp--cancelled` / `.stamp--overdue` | 任务状态 |
 | 角色/优先级/类型 | `.tag` + `.tag--owner` / `.tag--member` / `.tag--admin` / `.tag--high` / `.tag--medium` / `.tag--low` / `.tag--kind` | 标签 |
 | 进度条 | `.meter` + `.meter--thick` / `.meter--ticks` / `.meter--overdue` / `.meter--muted` | 内部 `<span style="width: …%">` 只用于进度宽度 |
@@ -184,7 +189,7 @@
 
 ### 7.3 表单页
 
-1. 外层 `.form-shell`（最大宽度 `820px`），卡片 `.sheet`；
+1. 外层 `.form-shell`（最大宽度 `1080px`），卡片 `.sheet`；
 2. 字段使用 `.form-grid` + `.field`，长文本字段加 `.field--wide`；
 3. 按钮区使用 `.form-actions`，主按钮 `.btn--primary`，取消 `.btn--outline`；
 4. 错误使用 `.field-error`，帮助说明使用 `.help`；
@@ -201,7 +206,7 @@
 
 ### 7.5 图标
 
-- 可用图标定义在 `templates/_icons.html`（`i-list`、`i-tasks`、`i-users`、`i-plus`、`i-sliders`、`i-logout`、`i-calendar`、`i-user`、`i-target`、`i-video`、`i-arrow-right`、`i-chevron-right`、`i-edit`、`i-archive`、`i-paperclip`、`i-upload`、`i-inbox`）。
+- 可用图标定义在 `templates/_icons.html`（`i-list`、`i-tasks`、`i-users`、`i-plus`、`i-sliders`、`i-logout`、`i-calendar`、`i-user`、`i-target`、`i-video`、`i-arrow-right`、`i-chevron-right`、`i-edit`、`i-archive`、`i-paperclip`、`i-upload`、`i-inbox`、`i-x`）。
 - 在模板中使用：
 
 ```django
@@ -209,6 +214,24 @@
 ```
 
 - 图标仅作语义辅助，不堆叠装饰图标；新增图标沿用 24×24 viewBox、1.7 描边，并加到 `templates/_icons.html`。
+
+### 7.6 任务列表与更新抽屉
+
+- 任务列表采用 Teambition 风格紧凑台账：`table.ledger.task-table`，列为「任务 / 负责人 / 截止日期 / 优先级 / 状态 / 进度 / 更新时间 / 操作」；类型、所属目标与逾期信息收在标题下方的 `.task-row-sub`。
+- 标题使用 `.task-row-title` 单行省略并保留 `title` 原生提示；表格 `table-layout: fixed`，避免长标题撑开列宽导致横向滚动。
+- 任务列表与专项主页的遗留事项通过 `data-task-drawer` + `data-drawer-url` 触发 `#task-drawer` 抽屉，抽屉内容由 `/tasks/<id>/drawer/` 返回的 `_task_drawer.html` 片段加载。
+- 有任务全字段编辑权限的用户在抽屉内看到完整编辑表单；仅负责人/管理员看到「更新进展」表单；其他用户看到只读信息与完整任务页入口。表单提交后通过安全的 `next` 参数返回当前列表。
+- 抽屉属性区使用 `.task-prop-grid`（编辑）或 `.task-props`（只读），进度使用 `_progress_control.html`；`static/js/app.js` 负责：状态选择为「已完成」时进度自动同步为 `100` 并只读，取消已完成后恢复可编辑。
+- 无 JavaScript 时标题链接仍回退到完整任务详情页。
+
+### 7.7 目标与子目标删除
+
+- 目标卡片操作区提供「删除目标」，子目标行提供「编辑 / 删除」；仅 Owner 与系统管理员可见。
+- 删除目标前使用 `#goal-delete-dialog` 弹窗提示子目标数量并让用户二选一：
+  - **保留子目标**（默认）：解除与目标的关联；普通子目标转为「其他任务」，关联会议的转为「遗留事项」，负责人、进度、截止时间不变；
+  - **删除全部子目标**：同时删除全部子目标及其附件文件，不可恢复。
+- 删除子目标使用 `#subgoal-delete-dialog` 二次确认；删除目标/子目标均写入操作历史。
+- 确认删除按钮使用 `.btn--danger-solid`；页面普通位置仍使用描边 `.btn--danger`，红色只表达删除/警示语义。
 
 ## 8. 特殊范围
 
@@ -282,6 +305,7 @@ python manage.py test
 | 文件 | 作用 |
 |---|---|
 | `static/css/app.css` | 全站设计令牌与组件样式（唯一事实来源） |
+| `static/js/app.js` | 状态/进度联动、任务更新抽屉、删除确认弹窗交互 |
 | `static/css/admin.css` | Django 管理后台浅色主题 |
 | `templates/base.html` | 应用外壳、侧栏、消息条 |
 | `templates/_icons.html` | 全站内联 SVG 图标 |
@@ -290,6 +314,7 @@ python manage.py test
 | `templates/emails/task_notification.html` | 邮件 HTML 模板 |
 | `initiatives/services/notifications.py` | 邮件发送与模板上下文 |
 | `demo/customer-satisfaction-initiative.html` | 已确认的视觉参考样张 |
+| `demo/usability-task-workbench.html` | 任务列表/抽屉/目标删除交互样张（独立 HTML，可直接打开） |
 | `docs/ui-style-guide.md` | 本规范 |
 | `AGENTS.md` / `CLAUDE.md` | 仓库级开发约束（自动提醒读取本规范） |
 

@@ -32,6 +32,7 @@
   <div class="sheet">
     <form method="post" action="{% if task %}{% url 'task_edit' task.pk %}{% else %}{% url 'task_create' initiative.pk %}{% endif %}" novalidate>
       {% csrf_token %}
+      {% if return_to %}<input type="hidden" name="next" value="{{ return_to }}">{% endif %}
       {% if form.non_field_errors %}
         <div class="flash flash--danger mb-2" role="alert">{{ form.non_field_errors }}</div>
       {% endif %}
@@ -47,7 +48,7 @@
       </div>
       <div class="form-actions">
         <button type="submit" class="btn btn--primary">保存</button>
-        <a class="btn btn--outline" href="{% if task %}{% url 'task_detail' task.pk %}{% else %}{% url 'task_list' initiative.pk %}{% endif %}">取消</a>
+        <a class="btn btn--outline" href="{% if return_to %}{{ return_to }}{% elif task %}{% url 'task_detail' task.pk %}{% else %}{% url 'task_list' initiative.pk %}{% endif %}">取消</a>
       </div>
     </form>
   </div>

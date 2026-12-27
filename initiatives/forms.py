@@ -259,6 +259,9 @@ class TaskCreateForm(forms.Form):
     def __init__(self, *args, initiative, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["goal"].queryset = initiative.goals.all()
+        self.fields["goal"].empty_label = "不关联目标"
+        self.fields["assignee"].empty_label = "未分配"
+        self.order_fields(["title", "goal", "assignee", "priority", "due_date", "description"])
 
 
 class TaskEditForm(forms.ModelForm):
@@ -309,8 +312,14 @@ class TaskEditForm(forms.ModelForm):
     def __init__(self, *args, initiative, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["goal"].queryset = initiative.goals.all()
+        self.fields["goal"].empty_label = "不关联目标"
         self.fields["assignee"].queryset = user_queryset_with_current(
             [self.instance.assignee_id]
+        )
+        self.fields["assignee"].empty_label = "未分配"
+        self.fields["progress"].widget.attrs.update({"min": 0, "max": 100, "step": 1})
+        self.order_fields(
+            ["title", "status", "progress", "assignee", "due_date", "priority", "goal", "description"]
         )
 
     def clean_goal(self):

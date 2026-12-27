@@ -56,7 +56,7 @@ def initiative_detail(request, pk):
     leftover_tasks = list(
         initiative.tasks.filter(meeting__isnull=False)
         .exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELLED])
-        .select_related("assignee")
+        .select_related("assignee", "goal")
         .order_by(F("due_date").asc(nulls_last=True), "id")[:5]
     )
     owners = [
