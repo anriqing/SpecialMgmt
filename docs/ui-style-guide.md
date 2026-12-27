@@ -188,7 +188,8 @@
 2. 字段使用 `.form-grid` + `.field`，长文本字段加 `.field--wide`；
 3. 按钮区使用 `.form-actions`，主按钮 `.btn--primary`，取消 `.btn--outline`；
 4. 错误使用 `.field-error`，帮助说明使用 `.help`；
-5. 内嵌列表（遗留事项、进展更新）使用 `.leftover-row` / `.progress-inline` 的浅底区块。
+5. 内嵌列表（遗留事项、进展更新）使用 `.leftover-row` / `.progress-inline` 的浅底区块；
+6. 会议纪要表单：纪要正文、会议结论使用加高文本域（12 行 / 9 行）；遗留事项行分两行，第一行为标题（`.lf-title`）、负责人（`.lf-assignee`）、截止日期（`.lf-due`）、移除按钮，第二行为全宽描述文本域（`.lf-desc`，2 行）。
 
 ### 7.4 专项详情页头版
 

@@ -2,7 +2,10 @@ from datetime import date
 from django.core.exceptions import ValidationError
 from django.http import QueryDict
 from django.test import TestCase
-from initiatives.forms import parse_leftover_rows
+
+from accounts.models import User
+from initiatives.forms import MeetingForm, SubGoalForm, parse_leftover_rows, user_label
+from initiatives.models import Initiative
 
 
 class ParseLeftoverRowsTests(TestCase):
@@ -30,3 +33,24 @@ class ParseLeftoverRowsTests(TestCase):
         data = self._q(leftover_id=[""], leftover_title=["x"], leftover_description=[""], leftover_assignee=[""], leftover_due_date=["not-a-date"])
         with self.assertRaises(ValidationError):
             parse_leftover_rows(data)
+
+
+class MeetingFormTests(TestCase):
+    def test_user_fields_use_name_when_synced_from_ldap(self):
+        user = User.objects.create_user(
+            username="zhangsan", password="x", display_name="Zhang San", name="张三"
+        )
+        self.assertEqual(user_label(user), "张三")
+        form = MeetingForm()
+        self.assertEqual(form.fields["host"].label_from_instance(user), "张三")
+        self.assertEqual(form.fields["attendees"].label_from_instance(user), "张三")
+        self.assertEqual(form.assignee_options(), [{"pk": user.pk, "label": "张三"}])
+
+        initiative = Initiative.objects.create(name="A", created_by=user)
+        subgoal_form = SubGoalForm(initiative=initiative)
+        self.assertEqual(subgoal_form.fields["assignee"].label_from_instance(user), "张三")
+
+    def test_meeting_textareas_are_tall(self):
+        form = MeetingForm()
+        self.assertGreaterEqual(form.fields["content"].widget.attrs["rows"], 10)
+        self.assertGreaterEqual(form.fields["conclusions"].widget.attrs["rows"], 8)

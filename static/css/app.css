@@ -1384,16 +1384,26 @@ input[type="file"]::file-selector-button:hover { background: #F5F9FA; }
 
 .leftover-row {
   display: grid;
-  grid-template-columns: 1.35fr 1.25fr 0.95fr 0.85fr auto;
-  gap: 8px 10px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
+  grid-template-areas:
+    "title assignee due remove"
+    "desc desc desc desc";
+  gap: 10px 12px;
   align-items: end;
-  padding: 12px;
+  padding: 14px;
   background: var(--surface-tint);
   border: 1px solid var(--line-soft);
   border-radius: 10px;
 }
 
+.leftover-row .lf-title { grid-area: title; }
+.leftover-row .lf-assignee { grid-area: assignee; }
+.leftover-row .lf-due { grid-area: due; }
+.leftover-row .lf-desc { grid-area: desc; }
+.leftover-row .leftover-remove { grid-area: remove; }
+
 .leftover-row .mini-field > label { margin-bottom: 3px; font-size: 11.5px; color: var(--muted); }
+.leftover-row textarea { min-height: 68px; padding: 7px 10px; line-height: 1.6; }
 .leftover-row .leftover-remove { min-height: 36px; }
 .leftover-actions { margin-top: 10px; }
 
@@ -1565,8 +1575,15 @@ input[type="file"]::file-selector-button:hover { background: #F5F9FA; }
 @media (max-width: 900px) {
   .progress-inline { grid-template-columns: 1fr 1fr; }
   .progress-inline .span-all { grid-column: 1 / -1; }
-  .leftover-row { grid-template-columns: 1fr 1fr; }
-  .leftover-row .span-all { grid-column: 1 / -1; }
+  .leftover-row {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "title title"
+      "assignee due"
+      "desc desc"
+      "remove remove";
+  }
+  .leftover-row .leftover-remove { justify-self: start; }
 }
 
 @media (prefers-reduced-motion: reduce) {

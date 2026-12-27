@@ -167,7 +167,10 @@ class AddLdapUserTests(TestCase):
 
 
 class UserFieldTests(TestCase):
-    def test_label_falls_back_to_name_then_username(self):
+    def test_label_prefers_name_then_display_name_then_username(self):
+        self.assertEqual(
+            User(username="x", display_name="Zhang San", name="张三").label, "张三"
+        )
         self.assertEqual(User(username="x", display_name="显示名").label, "显示名")
         self.assertEqual(User(username="x", name="李四").label, "李四")
         self.assertEqual(User(username="x").label, "x")

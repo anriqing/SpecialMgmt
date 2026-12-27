@@ -10,4 +10,4 @@ class User(AbstractUser):
 
     @property
     def label(self) -> str:
-        return self.display_name or self.name or self.username
+        return self.name or self.display_name or self.username

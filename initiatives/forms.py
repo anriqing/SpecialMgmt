@@ -11,7 +11,7 @@ User = get_user_model()
 
 
 def active_user_queryset():
-    return User.objects.filter(is_active=True).order_by("display_name", "username")
+    return User.objects.filter(is_active=True).order_by("name", "display_name", "username")
 
 
 def user_queryset_with_current(current_ids=()):
@@ -20,7 +20,7 @@ def user_queryset_with_current(current_ids=()):
     if not ids:
         return active_user_queryset()
     return User.objects.filter(Q(is_active=True) | Q(pk__in=ids)).order_by(
-        "display_name", "username"
+        "name", "display_name", "username"
     )
 
 
@@ -382,11 +382,11 @@ class MeetingForm(forms.Form):
     other_attendees = forms.CharField(required=False, label="其他参会人")
     content = forms.CharField(
         required=False,
-        widget=forms.Textarea(attrs={"rows": 4}),
+        widget=forms.Textarea(attrs={"rows": 12}),
         label="纪要正文",
     )
     conclusions = forms.CharField(
-        widget=forms.Textarea(attrs={"rows": 4}),
+        widget=forms.Textarea(attrs={"rows": 9}),
         label="会议结论",
         error_messages={"required": "请填写会议结论"},
     )
