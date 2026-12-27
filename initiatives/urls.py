@@ -3,6 +3,7 @@ from django.urls import path
 from .views import goals as goal_views
 from .views import initiatives as initiative_views
 from .views import members as member_views
+from .views import tasks as task_views
 
 urlpatterns = [
     path("", initiative_views.initiative_list, name="initiative_list"),
@@ -22,4 +23,6 @@ urlpatterns = [
     path("initiatives/<int:pk>/goals/new/", goal_views.goal_create, name="goal_create"),
     path("goals/<int:pk>/edit/", goal_views.goal_edit, name="goal_edit"),
     path("initiatives/<int:pk>/subgoals/new/", goal_views.subgoal_create, name="subgoal_create"),
+    path("initiatives/<int:pk>/tasks/", task_views.task_list, name="task_list"),
+    path("initiatives/<int:pk>/tasks/export/", task_views.task_export, name="task_export"),
 ]

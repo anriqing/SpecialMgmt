@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}任务列表 - {{ initiative.name }} - 专项管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 mb-1">任务列表：{{ initiative.name }}</h1>
+    <div class="text-muted small">筛选、查看并导出该专项的全部任务</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if can_edit %}
+      <a class="btn btn-primary btn-sm" href="/initiatives/{{ initiative.pk }}/tasks/new/">新建任务</a>
+    {% endif %}
+    <a class="btn btn-outline-success btn-sm" href="/initiatives/{{ initiative.pk }}/tasks/export/?{{ request.GET.urlencode }}">导出 Excel</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <form method="get" action="{% url 'task_list' initiative.pk %}" class="row g-2 align-items-end">
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small" for="filter_kind">类型</label>
+        <select name="kind" id="filter_kind" class="form-select form-select-sm">
+          <option value="">全部</option>
+          <option value="subgoal" {% if filters.kind == "subgoal" %}selected{% endif %}>子目标</option>
+          <option value="leftover" {% if filters.kind == "leftover" %}selected{% endif %}>遗留事项</option>
+          <option value="other" {% if filters.kind == "other" %}selected{% endif %}>其他任务</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small" for="filter_status">状态</label>
+        <select name="status" id="filter_status" class="form-select form-select-sm">
+          <option value="">全部</option>
+          <option value="not_started" {% if filters.status == "not_started" %}selected{% endif %}>未开始</option>
+          <option value="in_progress" {% if filters.status == "in_progress" %}selected{% endif %}>进行中</option>
+          <option value="done" {% if filters.status == "done" %}selected{% endif %}>已完成</option>
+          <option value="cancelled" {% if filters.status == "cancelled" %}selected{% endif %}>已取消</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small" for="filter_assignee">负责人</label>
+        <select name="assignee" id="filter_assignee" class="form-select form-select-sm">
+          <option value="">全部</option>
+          {% for option in assignee_options %}
+            <option value="{{ option.pk }}" {% if filters.assignee == option.pk|stringformat:"s" %}selected{% endif %}>{{ option.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small" for="filter_q">关键字</label>
+        <input type="text" name="q" id="filter_q" class="form-control form-control-sm" value="{{ filters.q|default:'' }}" placeholder="标题或描述">
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label class="form-label small" for="filter_sort">排序</label>
+        <select name="sort" id="filter_sort" class="form-select form-select-sm">
+          <option value="" {% if filters.sort != "due" %}selected{% endif %}>最近更新</option>
+          <option value="due" {% if filters.sort == "due" %}selected{% endif %}>截止日期</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <div class="form-check mb-2">
+          <input type="checkbox" name="overdue" id="filter_overdue" value="1" class="form-check-input" {% if filters.overdue == "1" %}checked{% endif %}>
+          <label class="form-check-label small" for="filter_overdue">仅看逾期</label>
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm">筛选</button>
+          <a class="btn btn-outline-secondary btn-sm" href="{% url 'task_list' initiative.pk %}">重置</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    {% if tasks %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>类型</th>
+              <th>标题</th>
+              <th>目标</th>
+              <th>负责人</th>
+              <th>状态</th>
+              <th>进度%</th>
+              <th>优先级</th>
+              <th>截止日期</th>
+              <th>更新时间</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for task in tasks %}
+              <tr>
+                <td><span class="badge bg-light text-dark">{{ task.get_kind_display }}</span></td>
+                <td><a class="text-decoration-none" href="/tasks/{{ task.pk }}/">{{ task.title }}</a></td>
+                <td>{% if task.goal %}{{ task.goal.title }}{% else %}—{% endif %}</td>
+                <td>{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</td>
+                <td>
+                  {% if task.status == "done" %}
+                    <span class="badge bg-success">{{ task.get_status_display }}</span>
+                  {% elif task.status == "in_progress" %}
+                    <span class="badge bg-primary">{{ task.get_status_display }}</span>
+                  {% elif task.status == "cancelled" %}
+                    <span class="badge bg-secondary">{{ task.get_status_display }}</span>
+                  {% else %}
+                    <span class="badge bg-light text-dark">{{ task.get_status_display }}</span>
+                  {% endif %}
+                </td>
+                <td>{{ task.progress }}%</td>
+                <td>
+                  {% if task.priority == "high" %}
+                    <span class="badge bg-danger">{{ task.get_priority_display }}</span>
+                  {% elif task.priority == "medium" %}
+                    <span class="badge bg-warning text-dark">{{ task.get_priority_display }}</span>
+                  {% else %}
+                    <span class="badge bg-light text-dark">{{ task.get_priority_display }}</span>
+                  {% endif %}
+                </td>
+                <td class="small text-nowrap">
+                  {% if task.due_date %}
+                    <span class="{% if task.is_overdue %}text-danger fw-bold{% endif %}">{{ task.due_date|date:"Y-m-d" }}</span>
+                    {% if task.is_overdue %}<span class="badge bg-danger ms-1">逾期</span>{% endif %}
+                  {% else %}—{% endif %}
+                </td>
+                <td class="small text-nowrap">{{ task.updated_at|date:"Y-m-d H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">暂无符合条件的任务</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if page_obj.has_other_pages %}
+  <nav aria-label="任务分页" class="mt-3">
+    <ul class="pagination pagination-sm mb-0 flex-wrap">
+      {% if page_obj.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">上一页</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">上一页</span></li>
+      {% endif %}
+      {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+          <li class="page-item active" aria-current="page"><span class="page-link">{{ num }}</span></li>
+        {% else %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ num }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">{{ num }}</a>
+          </li>
+        {% endif %}
+      {% endfor %}
+      {% if page_obj.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.next_page_number }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">下一页</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">下一页</span></li>
+      {% endif %}
+    </ul>
+  </nav>
+{% endif %}
+{% endblock %}
