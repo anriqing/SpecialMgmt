@@ -1,9 +1,13 @@
+import logging
+
 from django.contrib.auth import get_user_model
 
 try:
     from django_auth_ldap.backend import LDAPBackend
 except ImportError:  # 开发环境不装 python-ldap / django-auth-ldap
     LDAPBackend = None
+
+logger = logging.getLogger(__name__)
 
 
 def _local_password_backend():
@@ -37,3 +41,13 @@ def authentication_backends(ldap_enabled: bool) -> list[str]:
     if ldap_enabled:
         return ["accounts.backends.CollisionSafeLDAPBackend", "accounts.backends.LocalPasswordBackend"]
     return ["accounts.backends.LocalPasswordBackend"]
+
+
+if LDAPBackend is not None:
+
+    class CollisionSafeLDAPBackend(LDAPBackend):
+        def authenticate(self, request, username=None, password=None, **kwargs):
+            if ldap_login_blocked(username):
+                logger.warning("LDAP 登录被拒绝：存在同名本地账号 %s", username)
+                return None
+            return super().authenticate(request, username=username, password=password, **kwargs)

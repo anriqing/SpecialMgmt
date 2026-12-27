@@ -133,3 +133,25 @@ LDAP_USER_ATTR_EMAIL = env("LDAP_USER_ATTR_EMAIL", default="mail")
 LDAP_USER_ATTR_USERNAME = env("LDAP_USER_ATTR_USERNAME", default="sAMAccountName")
 LDAP_REQUIRED_GROUP = env("LDAP_REQUIRED_GROUP", default="")
 LDAP_SYNC_USER_FILTER = env("LDAP_SYNC_USER_FILTER", default="(objectClass=person)")
+
+if LDAP_ENABLED:
+    import ldap
+    from django_auth_ldap.config import LDAPSearch
+
+    AUTH_LDAP_SERVER_URI = LDAP_SERVER_URI
+    AUTH_LDAP_BIND_DN = LDAP_BIND_DN
+    AUTH_LDAP_BIND_PASSWORD = LDAP_BIND_PASSWORD
+    AUTH_LDAP_USER_SEARCH = LDAPSearch(
+        LDAP_USER_SEARCH_BASE, ldap.SCOPE_SUBTREE, LDAP_USER_SEARCH_FILTER
+    )
+    AUTH_LDAP_USER_ATTR_MAP = {
+        "display_name": LDAP_USER_ATTR_DISPLAY_NAME,
+        "email": LDAP_USER_ATTR_EMAIL,
+    }
+    AUTH_LDAP_ALWAYS_UPDATE_USER = True
+    AUTH_LDAP_GLOBAL_OPTIONS = {ldap.OPT_REFERRALS: 0}
+    if LDAP_REQUIRED_GROUP:
+        from django_auth_ldap.config import GroupOfNamesType
+
+        AUTH_LDAP_REQUIRE_GROUP = LDAP_REQUIRED_GROUP
+        AUTH_LDAP_GROUP_TYPE = GroupOfNamesType()
