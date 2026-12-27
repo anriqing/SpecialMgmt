@@ -4,7 +4,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
-from initiatives.models import Goal, Initiative, Priority
+from initiatives.models import Goal, Initiative, Priority, Task, TaskKind, TaskStatus
 
 User = get_user_model()
 
@@ -185,3 +185,121 @@ class SubGoalForm(forms.Form):
     def __init__(self, *args, initiative, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["goal"].queryset = initiative.goals.all()
+
+
+class TaskCreateForm(forms.Form):
+    title = forms.CharField(
+        max_length=200,
+        label="标题",
+        error_messages={
+            "required": "请填写任务标题",
+            "max_length": "任务标题不能超过 200 个字符",
+        },
+    )
+    description = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 3}),
+        required=False,
+        label="描述",
+    )
+    goal = forms.ModelChoiceField(
+        queryset=Goal.objects.none(),
+        required=False,
+        label="所属目标",
+        error_messages={"invalid_choice": "所选目标无效"},
+    )
+    assignee = forms.ModelChoiceField(
+        queryset=active_user_queryset(),
+        required=False,
+        label="负责人",
+        error_messages={"invalid_choice": "所选负责人无效"},
+    )
+    priority = forms.ChoiceField(
+        choices=Priority.choices,
+        initial=Priority.MEDIUM,
+        label="优先级",
+        error_messages={"invalid_choice": "优先级无效"},
+    )
+    due_date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+        label="截止日期",
+        error_messages={"invalid": "截止日期格式无效"},
+    )
+
+    def __init__(self, *args, initiative, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["goal"].queryset = initiative.goals.all()
+
+
+class TaskEditForm(forms.ModelForm):
+    class Meta:
+        model = Task
+        fields = [
+            "title",
+            "description",
+            "goal",
+            "assignee",
+            "priority",
+            "due_date",
+            "status",
+            "progress",
+        ]
+        labels = {
+            "title": "标题",
+            "description": "描述",
+            "goal": "所属目标",
+            "assignee": "负责人",
+            "priority": "优先级",
+            "due_date": "截止日期",
+            "status": "状态",
+            "progress": "进度（%）",
+        }
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+            "due_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        }
+        error_messages = {
+            "title": {
+                "required": "请填写任务标题",
+                "max_length": "任务标题不能超过 200 个字符",
+            },
+            "due_date": {"invalid": "截止日期格式无效"},
+            "priority": {"invalid_choice": "优先级无效"},
+            "status": {"invalid_choice": "状态无效"},
+            "progress": {"invalid": "进度必须为 0–100 的整数"},
+        }
+
+    def __init__(self, *args, initiative, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["goal"].queryset = initiative.goals.all()
+        self.fields["assignee"].queryset = active_user_queryset()
+
+    def clean_goal(self):
+        goal = self.cleaned_data.get("goal")
+        if self.instance.kind == TaskKind.SUBGOAL and goal is None:
+            self.add_error("goal", "子目标必须选择所属目标")
+        return goal
+
+
+class TaskProgressForm(forms.Form):
+    status = forms.ChoiceField(
+        choices=TaskStatus.choices,
+        label="状态",
+        error_messages={"invalid_choice": "状态无效"},
+    )
+    progress = forms.IntegerField(
+        min_value=0,
+        max_value=100,
+        label="进度（%）",
+        error_messages={
+            "required": "请填写进度",
+            "invalid": "进度必须为 0–100 的整数",
+            "min_value": "进度必须为 0–100 的整数",
+            "max_value": "进度必须为 0–100 的整数",
+        },
+    )
+    note = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+        label="进展说明",
+    )

@@ -1,0 +1,89 @@
+from datetime import date
+from django.test import TestCase
+from accounts.models import User
+from initiatives.models import ActivityLog, Initiative, Membership, Role, Task, TaskKind, TaskStatus
+from initiatives.services.initiatives import create_initiative, set_archived
+from initiatives.services.tasks import create_task, update_task
+
+
+class TaskDetailViewTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(username="admin", password="x", is_staff=True)
+        self.owner = User.objects.create_user(username="owner", password="x")
+        self.member = User.objects.create_user(username="member", password="x")
+        self.other = User.objects.create_user(username="other", password="x")
+        self.init = create_initiative(actor=self.admin, name="A", owner_ids=[self.owner.pk])
+        Membership.objects.create(initiative=self.init, user=self.member, role=Role.MEMBER)
+        Membership.objects.create(initiative=self.init, user=self.other, role=Role.MEMBER)
+        self.task = create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="任务甲",
+                                description="说明", assignee=self.member, due_date=date(2027, 1, 10))
+
+    def _edit_data(self, **over):
+        data = {"title": "任务甲", "description": "说明", "goal": "", "assignee": self.member.pk,
+                "priority": "medium", "due_date": "2027-01-10", "status": "not_started", "progress": 0}
+        data.update(over)
+        return data
+
+    def test_detail_shows_task_and_timeline(self):
+        self.client.force_login(self.member)
+        resp = self.client.get(f"/tasks/{self.task.pk}/")
+        self.assertContains(resp, "任务甲")
+        self.assertContains(resp, "创建")
+        self.assertFalse(resp.context["can_edit"])
+        self.assertTrue(resp.context["can_update"])
+
+    def test_assignee_updates_progress_and_redirects(self):
+        self.client.force_login(self.member)
+        resp = self.client.post(f"/tasks/{self.task.pk}/progress/",
+                                {"status": "in_progress", "progress": 40, "note": "进行中"})
+        self.assertRedirects(resp, f"/tasks/{self.task.pk}/")
+        self.task.refresh_from_db()
+        self.assertEqual((self.task.status, self.task.progress), (TaskStatus.IN_PROGRESS, 40))
+        self.assertEqual(ActivityLog.objects.filter(entity_type="task", entity_id=self.task.pk).latest("id").note, "进行中")
+
+    def test_progress_next_my_redirect(self):
+        self.client.force_login(self.member)
+        resp = self.client.post(f"/tasks/{self.task.pk}/progress/",
+                                {"status": "in_progress", "progress": 10, "note": "", "next": "my"})
+        self.assertRedirects(resp, "/my-tasks/")
+
+    def test_other_member_gets_403_on_progress(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(f"/tasks/{self.task.pk}/progress/",
+                                          {"status": "in_progress", "progress": 10}).status_code, 403)
+
+    def test_invalid_progress_shows_error_and_keeps_values(self):
+        self.client.force_login(self.member)
+        resp = self.client.post(f"/tasks/{self.task.pk}/progress/",
+                                {"status": "in_progress", "progress": 150}, follow=True)
+        self.assertContains(resp, "100")  # 表单错误提示包含上限 100
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.progress, 0)
+
+    def test_owner_edits_task_member_gets_403(self):
+        url = f"/tasks/{self.task.pk}/edit/"
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.post(url, self._edit_data(title="改名")).status_code, 403)
+        self.client.force_login(self.owner)
+        resp = self.client.post(url, self._edit_data(title="新标题", assignee=self.other.pk, status="in_progress", progress=20))
+        self.assertRedirects(resp, f"/tasks/{self.task.pk}/")
+        self.task.refresh_from_db()
+        self.assertEqual((self.task.title, self.task.assignee_id), ("新标题", self.other.pk))
+        self.assertTrue(Membership.objects.filter(initiative=self.init, user=self.other).exists())
+
+    def test_owner_creates_other_task_and_member_gets_403(self):
+        self.client.force_login(self.member)
+        data = {"title": "x", "description": "", "goal": "", "assignee": "", "priority": "medium", "due_date": ""}
+        self.assertEqual(self.client.post(f"/initiatives/{self.init.pk}/tasks/new/", data).status_code, 403)
+        self.client.force_login(self.owner)
+        resp = self.client.post(f"/initiatives/{self.init.pk}/tasks/new/",
+                                {"title": "手动任务", "description": "", "goal": "", "assignee": self.member.pk,
+                                 "priority": "high", "due_date": ""})
+        t = Task.objects.get(initiative=self.init, title="手动任务")
+        self.assertRedirects(resp, f"/tasks/{t.pk}/")
+        self.assertEqual((t.kind, t.priority), (TaskKind.OTHER, "high"))
+
+    def test_archived_initiative_blocks_owner_edit_page(self):
+        set_archived(initiative=self.init, actor=self.admin, archived=True)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(f"/tasks/{self.task.pk}/edit/").status_code, 403)
