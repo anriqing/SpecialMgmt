@@ -4,19 +4,15 @@
 
 {% block auth_content %}
 <div class="login-page">
-  <section class="login-brand">
-    <div class="brand-top">
+  <div class="login-shell">
+    <div class="login-brand">
       <span class="seal-mark" aria-hidden="true">专</span>
-      <span>专项管理</span>
+      <div>
+        <div class="login-brand-name">专项管理</div>
+        <div class="login-brand-sub">专项目标、会议结论与遗留事项，在同一处跟进到底。</div>
+      </div>
     </div>
-    <p class="login-quote">
-      把每一次会议，<br>落到每一件小事。
-      <small>专项目标、会议结论与遗留事项，在同一个页面里跟进到底。</small>
-    </p>
-    <div class="login-foot">内部系统 · 仅限公司成员访问</div>
-  </section>
-  <section class="login-panel">
-    <div class="login-card">
+    <section class="login-card">
       <h1 class="login-title">登录</h1>
       <p class="login-sub">使用公司账号或本地管理员账号进入</p>
       {% if form.errors %}
@@ -35,7 +31,8 @@
         </div>
         <button type="submit" class="btn btn--primary btn--block">登录</button>
       </form>
-    </div>
-  </section>
+    </section>
+    <p class="login-foot">内部系统 · 仅限公司成员访问</p>
+  </div>
 </div>
 {% endblock %}

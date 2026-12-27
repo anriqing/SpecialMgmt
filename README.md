@@ -14,8 +14,14 @@
 - **我的任务**（`/my-tasks/`）：按截止时间分组（已逾期 / 即将到期 / 其他 / 已完成）。
 - **成员与角色**：系统管理员、专项 Owner、专项 Member、其他登录用户。
 - **用户管理**（`/manage/users/`，系统管理员）：查看本地与 LDAP 用户（用户名、姓名、部门、DisplayName、电子邮件、类型、状态）；按用户名从 LDAP 获取并添加/更新 LDAP 用户；一键批量同步全部 LDAP 用户。
-- **通知**：任务分配邮件 + 每日临期/逾期提醒（cron 调用管理命令）。
+- **通知**：任务分配邮件 + 每日临期/逾期提醒（cron 调用管理命令）；邮件同时提供纯文本正文与浅色 HTML 版本。
 - **LDAP**：可选，`LDAP_ENABLED=false` 时退回纯本地账号登录；LDAP 不可用时本地账号始终可用。属性映射包括 DisplayName、电子邮件、姓名（默认 `extensionAttribute1`）、部门（默认 `physicalDeliveryOfficeName`）。
+
+## 视觉规范与设计系统
+
+全站采用清爽淡雅的浅色视觉系统：雾蓝灰主色 + 青绿点缀，保留左侧栏与高信息密度台账，桌面端优先。设计令牌与组件类统一维护在 `static/css/app.css`，新增页面请先阅读 [视觉规范](docs/ui-style-guide.md)。仓库根目录的 `AGENTS.md` / `CLAUDE.md` 已将该规范设为后续开发（包括 AI 编码代理）的默认约束；已确认的静态视觉样张见 [客户满意度提升专项 demo](demo/customer-satisfaction-initiative.html)。
+
+范围说明：业务页面与登录页使用 `app.css`；Django 管理后台使用 `templates/admin/base_site.html` + `static/css/admin.css`；邮件通知的 HTML 版本在 `templates/emails/task_notification.html`。当前不做手机/窄屏专门适配。
 
 ## 本地开发（Windows / Linux 均可）
 
@@ -47,10 +53,14 @@ python manage.py runserver
 
 # 7. 运行测试
 python manage.py test
+
+# 8.（可选）生成软件开发部门示例专项「管控软件性能提升专项」
+python manage.py seed_performance_demo
 ```
 
 说明：
 
+- `manage.py seed_performance_demo` 会创建演示专项「管控软件性能提升专项」：研发/测试/运维演示成员（本地账号，默认密码 `Demo@2026!`，可用 `--password` 指定）、4 个目标与 12 个子目标、3 次会议纪要与 7 条遗留事项、4 条其他任务和 3 个附件。命令可重复执行，示例已存在时跳过；需要先有系统管理员账号（`is_staff`），已存在的同名用户不会被修改。
 - Windows 上 `requirements-ldap.txt` 中的 `django-auth-ldap` / `python-ldap` 无预编译 wheel，**不要**在本地安装；本地默认 `LDAP_ENABLED=false`，使用本地账号登录。`accounts.tests.test_ldap` 中依赖 LDAP 后端碰撞的一项测试在 Windows 上会 skipped，属预期。
 - 数据库文件默认位于 `data/db.sqlite3`，附件默认位于 `media/`，两者都在 `.gitignore` 中。
 - 本地开发时 `EMAIL_ENABLED=false` 不会实际发信，仅在日志中记录跳过信息。

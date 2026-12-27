@@ -28,6 +28,18 @@ class AssignmentEmailTests(TestCase):
         self.assertIn(f"http://sm.internal:8000/tasks/{task.pk}/", msg.body)
         self.assertTrue(Membership.objects.filter(initiative=self.init, user=self.assignee, role=Role.MEMBER).exists())
 
+    def test_assignment_email_has_styled_html_alternative(self):
+        task = create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="整理清单",
+                           assignee=self.assignee, due_date=date(2026, 12, 31))
+        msg = mail.outbox[0]
+        html_parts = [content for content, mimetype in msg.alternatives if mimetype == "text/html"]
+        self.assertEqual(len(html_parts), 1)
+        html = html_parts[0]
+        self.assertIn("整理清单", html)
+        self.assertIn("专项A", html)
+        self.assertIn("#F5F8F9", html)
+        self.assertIn(f"http://sm.internal:8000/tasks/{task.pk}/", html)
+
     def test_no_email_when_disabled_or_unassigned(self):
         with override_settings(EMAIL_ENABLED=False):
             create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="a", assignee=self.assignee)

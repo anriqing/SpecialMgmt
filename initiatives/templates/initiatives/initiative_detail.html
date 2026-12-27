@@ -12,10 +12,10 @@
     </nav>
     <h1 class="cover-title">{{ initiative.name }}</h1>
     <div class="cover-meta">
-      {% if initiative.start_date %}<span>开始 {{ initiative.start_date|date:"Y.m.d" }}</span>{% endif %}
-      {% if initiative.end_date %}<span>计划完成 {{ initiative.end_date|date:"Y.m.d" }}</span>{% endif %}
+      {% if initiative.start_date %}<span><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>开始 {{ initiative.start_date|date:"Y.m.d" }}</span>{% endif %}
+      {% if initiative.end_date %}<span><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>计划完成 {{ initiative.end_date|date:"Y.m.d" }}</span>{% endif %}
       {% if owners %}
-        <span>Owner：{% for owner in owners %}{{ owner.label }}{% if not forloop.last %}、{% endif %}{% endfor %}</span>
+        <span><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Owner：{% for owner in owners %}{{ owner.label }}{% if not forloop.last %}、{% endif %}{% endfor %}</span>
       {% endif %}
     </div>
     <div class="cover-bg">
@@ -52,24 +52,24 @@
 
   <div class="cover-actions">
     {% if is_admin or role == "owner" %}
-      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.pk }}/goals/">目标与子目标</a>
-      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.pk }}/tasks/">任务列表</a>
-      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.pk }}/meetings/">会议纪要</a>
-      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.pk }}/members/">成员管理</a>
+      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.pk }}/goals/"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>目标与子目标</a>
+      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.pk }}/tasks/"><svg class="icon" aria-hidden="true"><use href="#i-tasks"/></svg>任务列表</a>
+      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.pk }}/meetings/"><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg>会议纪要</a>
+      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.pk }}/members/"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>成员管理</a>
       <span class="grow"></span>
     {% endif %}
     {% if can_edit %}
-      <a class="btn btn--primary btn--sm" href="{% url 'initiative_edit' initiative.pk %}">编辑</a>
+      <a class="btn btn--primary btn--sm" href="{% url 'initiative_edit' initiative.pk %}"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>编辑</a>
     {% endif %}
     {% if is_admin %}
       <form method="post" action="/initiatives/{{ initiative.pk }}/archive/" class="inline-form">
         {% csrf_token %}
         {% if initiative.is_archived %}
           <input type="hidden" name="archived" value="0">
-          <button type="submit" class="btn btn--outline btn--sm">取消归档</button>
+          <button type="submit" class="btn btn--outline btn--sm"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>取消归档</button>
         {% else %}
           <input type="hidden" name="archived" value="1">
-          <button type="submit" class="btn btn--danger btn--sm">归档</button>
+          <button type="submit" class="btn btn--danger btn--sm"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>归档</button>
         {% endif %}
       </form>
     {% endif %}
@@ -90,6 +90,7 @@
               <a class="goal-name" href="/initiatives/{{ initiative.pk }}/goals/">{{ item.goal.title }}</a>
               <span class="goal-pct">{% if item.progress is None %}—{% else %}{{ item.progress }}%{% endif %}</span>
             </div>
+            {% if item.goal.description %}<p class="goal-desc">{{ item.goal.description }}</p>{% endif %}
             <div class="meter{% if item.progress is None %} meter--muted{% endif %}">
               <span style="width: {% if item.progress is None %}0{% else %}{{ item.progress }}{% endif %}%"></span>
             </div>
@@ -158,12 +159,20 @@
     <section class="sheet">
       <div class="sheet-head"><h2 class="sheet-title">任务统计</h2></div>
       <div class="stat-hero"><b>{{ stats.total }}</b><span>项任务</span></div>
-      <div class="stat-row"><span>未开始</span><span class="v">{{ stats.not_started }}</span></div>
-      <div class="stat-row"><span>进行中</span><span class="v">{{ stats.in_progress }}</span></div>
-      <div class="stat-row"><span>已完成</span><span class="v">{{ stats.done }}</span></div>
-      <div class="stat-row"><span>已取消</span><span class="v">{{ stats.cancelled }}</span></div>
-      <div class="stat-row{% if stats.overdue %} stat-row--alert{% endif %}"><span>已逾期</span><span class="v">{{ stats.overdue }}</span></div>
-      <div class="stat-row"><span>即将到期</span><span class="v">{{ stats.upcoming }}</span></div>
+      {% if stats.total %}
+        <div class="stat-bar" role="img" aria-label="任务状态分布：未开始 {{ stats.not_started }} 项，进行中 {{ stats.in_progress }} 项，已完成 {{ stats.done }} 项，已取消 {{ stats.cancelled }} 项">
+          {% if stats.not_started %}<i class="seg--not" style="flex: {{ stats.not_started }} 1 0;"></i>{% endif %}
+          {% if stats.in_progress %}<i class="seg--progress" style="flex: {{ stats.in_progress }} 1 0;"></i>{% endif %}
+          {% if stats.done %}<i class="seg--done" style="flex: {{ stats.done }} 1 0;"></i>{% endif %}
+          {% if stats.cancelled %}<i class="seg--cancelled" style="flex: {{ stats.cancelled }} 1 0;"></i>{% endif %}
+        </div>
+      {% endif %}
+      <div class="stat-row"><span class="label"><i class="dot" aria-hidden="true"></i>未开始</span><span class="v">{{ stats.not_started }}</span></div>
+      <div class="stat-row"><span class="label"><i class="dot dot--progress" aria-hidden="true"></i>进行中</span><span class="v">{{ stats.in_progress }}</span></div>
+      <div class="stat-row"><span class="label"><i class="dot dot--done" aria-hidden="true"></i>已完成</span><span class="v">{{ stats.done }}</span></div>
+      <div class="stat-row{% if not stats.cancelled %} stat-row--zero{% endif %}"><span class="label"><i class="dot dot--cancelled" aria-hidden="true"></i>已取消</span><span class="v">{{ stats.cancelled }}</span></div>
+      <div class="stat-row{% if stats.overdue %} stat-row--alert{% endif %}"><span class="label"><i class="dot dot--danger" aria-hidden="true"></i>已逾期</span><span class="v">{{ stats.overdue }}</span></div>
+      <div class="stat-row"><span class="label"><i class="dot dot--warning" aria-hidden="true"></i>即将到期</span><span class="v">{{ stats.upcoming }}</span></div>
     </section>
 
     <section class="sheet">

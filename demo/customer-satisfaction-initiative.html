@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<!--
+  视觉样张 · 客户满意度提升专项（专项详情页）
+  浅色淡雅方向：雾蓝灰主色 + 青绿点缀；保留原页面布局与信息密度。
+  说明：静态演示文件，内容取自本地演示库（2026-12-27）；不依赖 Django、网络或外部资源。
+-->
+<html lang="zh-hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>客户满意度提升专项 · 专项管理</title>
+  <style>
+    /* =========================================================
+       设计令牌
+       ========================================================= */
+    :root {
+      color-scheme: light;
+
+      --bg: #F5F8F9;
+      --surface: #FFFFFF;
+      --surface-soft: #F3F7F8;
+      --surface-tint: #F8FBFC;
+
+      --ink: #1E2933;
+      --ink-soft: #44525C;
+      --muted: #5F707C;
+      --faint: #637782;
+
+      --line: #E2E9EC;
+      --line-soft: #EDF2F4;
+      --line-strong: #D3DEE3;
+
+      --primary: #4F6F82;
+      --primary-strong: #3F5D6F;
+      --primary-soft: #EAF1F4;
+      --primary-tint: #F2F7F9;
+      --accent: #54A391;
+      --accent-soft: #E8F3F0;
+
+      --success: #3D8C6B;
+      --success-soft: #E9F5EF;
+      --warning: #8A5E19;
+      --warning-soft: #FBF3E4;
+      --danger: #A54842;
+      --danger-soft: #F9ECEB;
+
+      --radius-card: 12px;
+      --radius-ctl: 8px;
+      --shadow-card: 0 1px 2px rgba(30, 41, 51, 0.035), 0 10px 28px -24px rgba(30, 41, 51, 0.22);
+      --shadow-hero: 0 1px 2px rgba(30, 41, 51, 0.04), 0 16px 40px -32px rgba(30, 41, 51, 0.28);
+
+      --sans: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
+      --mono: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+      --rail-w: 228px;
+    }
+
+    /* =========================================================
+       基础
+       ========================================================= */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      background:
+        radial-gradient(1100px 480px at 88% -12%, rgba(84, 163, 145, 0.07), transparent 65%),
+        radial-gradient(900px 460px at 18% -18%, rgba(79, 111, 130, 0.07), transparent 62%),
+        var(--bg);
+    }
+
+    h1, h2, h3, p, ol, ul { margin: 0; }
+    ol, ul { padding: 0; list-style: none; }
+    a { color: inherit; text-decoration: none; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+
+    :focus-visible {
+      outline: 2px solid rgba(79, 111, 130, 0.5);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    ::selection { background: rgba(84, 163, 145, 0.22); color: var(--ink); }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .svg-sprite { display: none; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* =========================================================
+       应用外壳
+       ========================================================= */
+    .shell {
+      display: grid;
+      grid-template-columns: var(--rail-w) minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px 14px;
+      background: rgba(251, 253, 253, 0.86);
+      border-right: 1px solid var(--line);
+      backdrop-filter: blur(14px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 18px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      color: #FFFFFF;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      background: linear-gradient(140deg, #4F6F82 0%, #3F7D73 100%);
+      box-shadow: 0 2px 6px rgba(63, 102, 112, 0.18);
+    }
+
+    .brand-name {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+    }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 6px;
+    }
+
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 9px;
+      color: #546570;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-item .icon { width: 17px; height: 17px; color: #7D909B; }
+
+    .nav-item:hover { background: #F0F5F7; color: var(--ink); }
+
+    .nav-item.is-active {
+      background: var(--primary-soft);
+      color: #36596C;
+      font-weight: 600;
+    }
+
+    .nav-item.is-active .icon { color: var(--primary); }
+
+    .nav-item.is-active::before {
+      content: "";
+      position: absolute;
+      left: 5px;
+      top: 50%;
+      width: 3px;
+      height: 15px;
+      border-radius: 99px;
+      background: var(--primary);
+      transform: translateY(-50%);
+    }
+
+    .nav-caption {
+      margin: 17px 11px 5px;
+      font-size: 11.5px;
+      color: var(--faint);
+      letter-spacing: 0.08em;
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 14px 4px 0;
+      border-top: 1px solid var(--line-soft);
+    }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid #DCE8EB;
+      background: linear-gradient(140deg, #E9F1F4, #E4F2EE);
+      color: #3F6475;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .avatar--md { width: 34px; height: 34px; font-size: 13px; }
+
+    .user-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.35;
+    }
+
+    .user-meta strong {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .user-meta small {
+      font-size: 11px;
+      color: var(--faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .logout {
+      margin-left: auto;
+      width: 28px;
+      height: 28px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #83939D;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .logout:hover { background: #F0F5F6; color: var(--primary-strong); }
+    .logout .icon { width: 16px; height: 16px; }
+
+    .main { min-width: 0; }
+
+    .page {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 30px 44px;
+    }
+
+    /* =========================================================
+       按钮
+       ========================================================= */
+    .btn {
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 13px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-ctl);
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn .icon { width: 15px; height: 15px; }
+
+    .btn--outline {
+      background: #FFFFFF;
+      border-color: #D9E3E8;
+      color: #3F5361;
+    }
+
+    .btn--outline:hover {
+      background: #F5F9FA;
+      border-color: #C3D4DC;
+      color: #2F4E60;
+    }
+
+    .btn--primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+      box-shadow: 0 1px 2px rgba(47, 70, 82, 0.16);
+    }
+
+    .btn--primary:hover { background: var(--primary-strong); border-color: var(--primary-strong); }
+
+    .btn--danger {
+      background: #FFFFFF;
+      border-color: #EAD5D3;
+      color: var(--danger);
+    }
+
+    .btn--danger:hover { background: var(--danger-soft); border-color: #E2C2BF; color: #A4453F; }
+
+    .btn--sm { height: 30px; padding: 0 11px; font-size: 12.5px; }
+
+    /* =========================================================
+       页头（专项概览）
+       ========================================================= */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow-hero);
+      overflow: hidden;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: stretch;
+      gap: 24px;
+      padding: 24px 24px 22px 28px;
+    }
+
+    .hero-main { flex: 1; min-width: 0; padding-top: 2px; }
+
+    .crumbs {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 11px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .crumbs a { color: var(--muted); transition: color 0.15s ease; }
+    .crumbs a:hover { color: var(--primary); }
+    .crumbs .sep { color: #C3CFD5; }
+    .crumbs .current { color: var(--faint); }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .hero-title {
+      font-size: 26px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: 0.005em;
+      color: var(--ink);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .status-badge--progress { color: #3A657D; background: var(--primary-soft); }
+    .status-badge--progress .dot { width: 5px; height: 5px; border-radius: 50%; background: #6B93AA; }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .meta-item { display: inline-flex; align-items: center; gap: 6px; }
+    .meta-item .icon { width: 15px; height: 15px; color: #8CA0AB; }
+    .meta-item time,
+    .hero-readout b { font-variant-numeric: tabular-nums; }
+
+    .hero-bg {
+      max-width: 70ch;
+      margin-top: 14px;
+      font-size: 13.5px;
+      line-height: 1.8;
+      color: #4D5D68;
+    }
+
+    .hero-progress {
+      flex: none;
+      width: 204px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 14px 14px;
+      border: 1px solid #E6EFF1;
+      border-radius: 12px;
+      background: linear-gradient(150deg, #F4F9FA 0%, #F0F7F5 100%);
+    }
+
+    .progress-ring {
+      width: 106px;
+      height: 106px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: conic-gradient(
+        var(--primary) 0%,
+        var(--accent) calc(var(--p) * 1%),
+        #E2ECEF calc(var(--p) * 1%),
+        #E2ECEF 100%
+      );
+    }
+
+    .progress-ring-inner {
+      width: 82px;
+      height: 82px;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 1px;
+      border-radius: 50%;
+      background: #F8FBFA;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-ring-inner b {
+      font-size: 26px;
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      align-self: center;
+    }
+
+    .progress-ring-inner span {
+      align-self: center;
+      margin-top: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .progress-caption {
+      margin-top: 9px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .hero-readout {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 25px;
+      margin-top: 9px;
+      padding: 0 11px;
+      border: 1px solid #E3EDEF;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hero-readout b { font-weight: 600; color: #334855; }
+    .hero-readout .is-danger, .hero-readout .is-danger b { color: var(--danger); }
+    .readout-dot { width: 3px; height: 3px; border-radius: 50%; background: #B7C5CC; }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 13px 24px 13px 28px;
+      border-top: 1px solid var(--line-soft);
+      background: #FCFDFD;
+    }
+
+    .hero-actions .spacer { flex: 1 1 auto; }
+
+    /* =========================================================
+       内容布局与卡片
+       ========================================================= */
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 336px;
+      gap: 18px;
+      align-items: start;
+      margin-top: 18px;
+    }
+
+    .stack {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 17px 22px 0;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--ink);
+    }
+
+    .card-title::before {
+      content: "";
+      width: 3px;
+      height: 13px;
+      border-radius: 3px;
+      background: linear-gradient(180deg, var(--primary), var(--accent));
+    }
+
+    .card-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--primary);
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .card-link:hover { color: var(--primary-strong); }
+    .card-link .icon { width: 14px; height: 14px; }
+
+    .card-body { padding: 14px 22px 20px; }
+    .card-body--tight { padding-bottom: 14px; }
+
+    /* ---------- 目标进度 ---------- */
+    .goal-list { display: flex; flex-direction: column; }
+
+    .goal-row { display: block; }
+    .goal-row + .goal-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+
+    .goal-line {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .goal-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--ink);
+      transition: color 0.15s ease;
+    }
+
+    .goal-row:hover .goal-name { color: var(--primary-strong); }
+
+    .goal-desc {
+      margin-top: 3px;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .goal-pct {
+      flex: none;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: #36596C;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .goal-pct span {
+      margin-left: 1px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--faint);
+    }
+
+    .meter {
+      height: 6px;
+      margin-top: 10px;
+      border-radius: 999px;
+      background: #EBF1F3;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #547A90 0%, #58A391 100%);
+    }
+
+    /* ---------- 空状态与行列表 ---------- */
+    .empty {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .empty-icon {
+      width: 30px;
+      height: 30px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line-soft);
+      border-radius: 9px;
+      background: var(--surface-tint);
+      color: #9FB0B9;
+    }
+
+    .empty-icon .icon { width: 16px; height: 16px; }
+
+    .card-body--rows { padding-top: 10px; padding-bottom: 12px; }
+
+    .row-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 5px 0;
+      border-radius: 8px;
+    }
+
+    .row-badge {
+      width: 30px;
+      height: 30px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      background: var(--primary-soft);
+      color: #4B7388;
+    }
+
+    .row-badge .icon { width: 16px; height: 16px; }
+    .row-text { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; color: var(--ink); transition: color 0.15s ease; }
+    .row-item:hover .row-text { color: var(--primary-strong); }
+    .row-time { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .row-arrow { width: 15px; height: 15px; color: #9DAFBA; }
+
+    /* ---------- 附件 ---------- */
+    .upload-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .file-pick {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px dashed #D5E1E6;
+      border-radius: var(--radius-ctl);
+      background: #FAFCFD;
+      color: var(--muted);
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .file-pick:hover { background: #F5FAFB; border-color: #AFC5CF; color: var(--primary); }
+    .file-pick .icon { width: 15px; height: 15px; }
+    .file-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* =========================================================
+       右侧栏
+       ========================================================= */
+    .stat-hero {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .stat-hero b {
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-hero span { font-size: 12.5px; color: var(--muted); }
+
+    .stat-bar {
+      display: flex;
+      gap: 3px;
+      height: 6px;
+      margin: 10px 0 12px;
+    }
+
+    .stat-bar i { display: block; height: 100%; border-radius: 99px; }
+    .seg--not { background: #CBD7DD; }
+    .seg--progress { background: #7FA4B7; }
+    .seg--done { background: #72B39F; }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      font-size: 12.8px;
+      color: #52626D;
+    }
+
+    .stat-row + .stat-row { border-top: 1px solid #F0F4F6; }
+    .stat-row .label { display: inline-flex; align-items: center; gap: 8px; }
+
+    .stat-row b {
+      font-weight: 600;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #C9D5DB; }
+    .dot--progress { background: #7FA4B7; }
+    .dot--done { background: #6CAD96; }
+    .dot--cancelled { background: #DCE4E8; }
+    .dot--danger { background: #C16862; }
+    .dot--warning { background: #D0A04C; }
+
+    .stat-row--zero b { color: #A5B2BA; font-weight: 500; }
+
+    .stat-row--alert {
+      margin: 5px -10px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--danger-soft);
+      color: #9E4640;
+    }
+
+    .stat-row--alert b { color: var(--danger); }
+    .stat-row--alert + .stat-row { border-top: 0; padding-top: 10px; }
+
+    .owner-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--line-soft);
+      border-radius: 10px;
+      background: #FBFDFD;
+    }
+
+    .owner-name { font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--ink); }
+    .owner-role { font-size: 11.5px; color: var(--muted); }
+
+    .card-body--timeline { padding-top: 13px; }
+
+    .timeline { display: flex; flex-direction: column; }
+
+    .tl-item {
+      position: relative;
+      display: flex;
+      gap: 12px;
+      padding-bottom: 14px;
+    }
+
+    .tl-item:last-child { padding-bottom: 0; }
+
+    .tl-item:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 3.5px;
+      top: 12px;
+      bottom: -2px;
+      width: 1px;
+      background: #E6EDF0;
+    }
+
+    .tl-dot {
+      position: relative;
+      z-index: 1;
+      width: 8px;
+      height: 8px;
+      flex: none;
+      margin-top: 5px;
+      border: 2px solid #9DB7C5;
+      border-radius: 50%;
+      background: #FFFFFF;
+    }
+
+    .tl-item:first-child .tl-dot { border-color: var(--accent); background: var(--accent-soft); }
+
+    .tl-text {
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: #53636E;
+    }
+
+    .tl-text b { margin-right: 3px; font-weight: 600; color: #32434F; }
+
+    .tl-time {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--faint);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================
+       窄窗口降级（仅保证桌面窗口可用，不针对手机优化）
+       ========================================================= */
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: 1fr; }
+      .hero-top { flex-direction: column; }
+      .hero-progress { width: 100%; flex-direction: row; gap: 18px; padding: 14px; }
+      .hero-progress .progress-caption { margin-top: 0; }
+      .hero-progress .hero-readout { margin-top: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 内联 SVG 图标（无外部依赖） -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.3 2.3 4.7-5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19"/><circle cx="10" cy="8" r="3"/><path d="M20 19v-1.3a3.5 3.5 0 0 0-2.6-3.4M15.5 5.2a3 3 0 0 1 0 5.6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="m10 17 5-5-5-5M15 12H4M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m13.5 7.5 3 3"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21 11.5-8.6 8.6a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.1 9.1a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13h4l1.5 2h5L16 13h4"/><path d="M6 5h12l2 8v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4z"/></symbol>
+  </svg>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="专项管理首页">
+        <span class="brand-mark" aria-hidden="true">专</span>
+        <span class="brand-name">专项管理</span>
+      </a>
+
+      <nav class="nav" aria-label="主导航">
+        <a class="nav-item is-active" href="#" aria-current="page">
+          <svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>专项列表
+        </a>
+        <a class="nav-item" href="#">
+          <svg class="icon" aria-hidden="true"><use href="#i-tasks"/></svg>我的任务
+        </a>
+
+        <div class="nav-caption">管理</div>
+        <a class="nav-item" href="#">
+          <svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>用户管理
+        </a>
+        <a class="nav-item" href="#">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>新建专项
+        </a>
+        <a class="nav-item" href="#">
+          <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>管理后台
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <span class="avatar" aria-hidden="true">本</span>
+        <span class="user-meta">
+          <strong>本地管理员</strong>
+          <small>admin</small>
+        </span>
+        <button class="logout" type="button" title="退出登录" aria-label="退出登录">
+          <svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="page">
+        <!-- ============ 页头 ============ -->
+        <article class="hero" aria-labelledby="initiative-title">
+          <div class="hero-top">
+            <div class="hero-main">
+              <nav class="crumbs" aria-label="路径">
+                <a href="#">专项列表</a>
+                <span class="sep" aria-hidden="true">/</span>
+                <span class="current" aria-current="page">客户满意度提升专项</span>
+              </nav>
+
+              <div class="title-row">
+                <h1 class="hero-title" id="initiative-title">客户满意度提升专项</h1>
+                <span class="status-badge status-badge--progress"><i class="dot" aria-hidden="true"></i>进行中</span>
+              </div>
+
+              <div class="hero-meta">
+                <span class="meta-item">
+                  <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+                  开始 <time datetime="2026-11-17">2026.11.17</time>
+                </span>
+                <span class="meta-item">
+                  <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+                  计划完成 <time datetime="2027-05-16">2027.05.16</time>
+                </span>
+                <span class="meta-item">
+                  <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
+                  Owner：李强
+                </span>
+              </div>
+
+              <p class="hero-bg">围绕交付响应、售后处理与客户回访三个环节提升客户满意度，目标是在半年内将重点客户满意度提升至 90 分以上。</p>
+            </div>
+
+            <aside class="hero-progress" aria-label="整体进度与任务概况">
+              <div class="progress-ring" style="--p: 49;" role="img" aria-label="整体进度 49%">
+                <div class="progress-ring-inner"><b>49</b><span>%</span></div>
+              </div>
+              <div class="progress-caption">整体进度</div>
+              <div class="hero-readout">
+                <span>任务 <b>6</b></span>
+                <i class="readout-dot" aria-hidden="true"></i>
+                <span class="is-danger">逾期 <b>1</b></span>
+              </div>
+            </aside>
+          </div>
+
+          <div class="hero-actions">
+            <a class="btn btn--outline" href="#">
+              <svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>目标与子目标
+            </a>
+            <a class="btn btn--outline" href="#">
+              <svg class="icon" aria-hidden="true"><use href="#i-tasks"/></svg>任务列表
+            </a>
+            <a class="btn btn--outline" href="#">
+              <svg class="icon" aria-hidden="true"><use href="#i-video"/></svg>会议纪要
+            </a>
+            <a class="btn btn--outline" href="#">
+              <svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>成员管理
+            </a>
+            <span class="spacer"></span>
+            <a class="btn btn--primary" href="#">
+              <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>编辑
+            </a>
+            <button class="btn btn--danger" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>归档
+            </button>
+          </div>
+        </article>
+
+        <div class="layout">
+          <!-- ============ 左侧主列 ============ -->
+          <div class="stack">
+            <!-- 目标进度 -->
+            <section class="card" aria-labelledby="goals-title">
+              <header class="card-head">
+                <h2 class="card-title" id="goals-title">目标进度</h2>
+                <a class="card-link" href="#">查看目标<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+              </header>
+              <div class="card-body">
+                <div class="goal-list">
+                  <a class="goal-row" href="#">
+                    <div class="goal-line">
+                      <div>
+                        <div class="goal-name">交付响应提速</div>
+                        <p class="goal-desc">建立重点客户 24 小时响应机制，并沉淀高频问题应答手册。</p>
+                      </div>
+                      <div class="goal-pct">80<span>%</span></div>
+                    </div>
+                    <div class="meter" role="progressbar" aria-label="交付响应提速进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80">
+                      <span class="meter-fill" style="width: 80%;"></span>
+                    </div>
+                  </a>
+
+                  <a class="goal-row" href="#">
+                    <div class="goal-line">
+                      <div>
+                        <div class="goal-name">售后处理闭环</div>
+                        <p class="goal-desc">提升售后工单闭环率，并建立重点客户定期回访机制。</p>
+                      </div>
+                      <div class="goal-pct">18<span>%</span></div>
+                    </div>
+                    <div class="meter" role="progressbar" aria-label="售后处理闭环进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="18">
+                      <span class="meter-fill" style="width: 18%;"></span>
+                    </div>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <!-- 遗留事项 -->
+            <section class="card" aria-labelledby="leftover-title">
+              <header class="card-head">
+                <h2 class="card-title" id="leftover-title">遗留事项</h2>
+                <a class="card-link" href="#">全部任务<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+              </header>
+              <div class="card-body card-body--tight">
+                <div class="empty">
+                  <span class="empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-inbox"/></svg></span>
+                  <span>暂无未完成的遗留事项</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- 近期会议 -->
+            <section class="card" aria-labelledby="meetings-title">
+              <header class="card-head">
+                <h2 class="card-title" id="meetings-title">近期会议</h2>
+                <a class="card-link" href="#">全部会议<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+              </header>
+              <div class="card-body card-body--rows">
+                <a class="row-item" href="#">
+                  <span class="row-badge" aria-hidden="true"><svg class="icon"><use href="#i-video"/></svg></span>
+                  <span class="row-text">客户满意度专项启动会</span>
+                  <time class="row-time" datetime="2026-11-19T10:00">2026-11-19 10:00</time>
+                  <svg class="icon row-arrow" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                </a>
+              </div>
+            </section>
+
+            <!-- 附件 -->
+            <section class="card" aria-labelledby="attachments-title">
+              <header class="card-head">
+                <h2 class="card-title" id="attachments-title">附件</h2>
+              </header>
+              <div class="card-body">
+                <div class="empty">
+                  <span class="empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-paperclip"/></svg></span>
+                  <span>暂无附件</span>
+                </div>
+                <div class="upload-row">
+                  <label class="file-pick" for="demo-file">
+                    <svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>
+                    <span id="file-name">选择文件</span>
+                    <input class="sr-only" id="demo-file" type="file">
+                  </label>
+                  <button class="btn btn--outline btn--sm" type="button">上传附件</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- ============ 右侧栏 ============ -->
+          <aside class="stack" aria-label="专项概况">
+            <!-- 任务统计 -->
+            <section class="card" aria-labelledby="stats-title">
+              <header class="card-head">
+                <h2 class="card-title" id="stats-title">任务统计</h2>
+              </header>
+              <div class="card-body">
+                <div class="stat-hero"><b>6</b><span>项任务</span></div>
+
+                <div class="stat-bar" role="img" aria-label="任务状态分布：未开始 1 项，进行中 3 项，已完成 2 项">
+                  <i class="seg--not" style="flex: 1 1 0;"></i>
+                  <i class="seg--progress" style="flex: 3 1 0;"></i>
+                  <i class="seg--done" style="flex: 2 1 0;"></i>
+                </div>
+
+                <div class="stat-rows">
+                  <div class="stat-row">
+                    <span class="label"><i class="dot" aria-hidden="true"></i>未开始</span>
+                    <b>1</b>
+                  </div>
+                  <div class="stat-row">
+                    <span class="label"><i class="dot dot--progress" aria-hidden="true"></i>进行中</span>
+                    <b>3</b>
+                  </div>
+                  <div class="stat-row">
+                    <span class="label"><i class="dot dot--done" aria-hidden="true"></i>已完成</span>
+                    <b>2</b>
+                  </div>
+                  <div class="stat-row stat-row--zero">
+                    <span class="label"><i class="dot dot--cancelled" aria-hidden="true"></i>已取消</span>
+                    <b>0</b>
+                  </div>
+                  <div class="stat-row stat-row--alert">
+                    <span class="label"><i class="dot dot--danger" aria-hidden="true"></i>已逾期</span>
+                    <b>1</b>
+                  </div>
+                  <div class="stat-row">
+                    <span class="label"><i class="dot dot--warning" aria-hidden="true"></i>即将到期</span>
+                    <b>1</b>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Owner -->
+            <section class="card" aria-labelledby="owner-title">
+              <header class="card-head">
+                <h2 class="card-title" id="owner-title">Owner</h2>
+              </header>
+              <div class="card-body" style="padding-top: 12px;">
+                <div class="owner-chip">
+                  <span class="avatar avatar--md" aria-hidden="true">李</span>
+                  <div>
+                    <div class="owner-name">李强</div>
+                    <div class="owner-role">专项负责人</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 最近动态 -->
+            <section class="card" aria-labelledby="activity-title">
+              <header class="card-head">
+                <h2 class="card-title" id="activity-title">最近动态</h2>
+              </header>
+              <div class="card-body card-body--timeline">
+                <ol class="timeline">
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>周婷</b> 更新任务「设计客户满意度调研问卷」进展</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>李强</b> 创建其他任务「设计客户满意度调研问卷」</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>王芳</b> 更新任务「整理重点客户名单与联系人」进展</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>李强</b> 创建遗留事项「整理重点客户名单与联系人」</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>李强</b> 创建会议「客户满意度专项启动会」</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>李强</b> 创建子目标「制定重点客户回访计划」</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>陈磊</b> 更新任务「售后工单闭环率提升至 95%」进展</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>李强</b> 创建子目标「售后工单闭环率提升至 95%」</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>李强</b> 创建目标「售后处理闭环」</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                  <li class="tl-item">
+                    <span class="tl-dot" aria-hidden="true"></span>
+                    <div>
+                      <p class="tl-text"><b>周婷</b> 更新任务「梳理高频问题应答手册」进展</p>
+                      <time class="tl-time">12-27 14:27</time>
+                    </div>
+                  </li>
+                </ol>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // 演示用：选择文件后在文件选择区显示文件名
+    (function () {
+      var input = document.getElementById('demo-file');
+      var label = document.getElementById('file-name');
+      if (!input || !label) return;
+      input.addEventListener('change', function () {
+        label.textContent = input.files && input.files.length
+          ? input.files[0].name
+          : '选择文件';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -38,6 +38,15 @@ class ReminderTests(TestCase):
         self.assertIn("已逾期", subjects)
         self.assertIn("即将到期", subjects)
 
+    def test_reminder_email_has_styled_html_alternative_with_status(self):
+        self._task("逾期的任务", TODAY - timedelta(days=1), self.assignee)
+        self.assertEqual(send_reminders(today=TODAY), 1)
+        msg = mail.outbox[0]
+        html_parts = [content for content, mimetype in msg.alternatives if mimetype == "text/html"]
+        self.assertEqual(len(html_parts), 1)
+        self.assertIn("已逾期", html_parts[0])
+        self.assertIn("#F5F8F9", html_parts[0])
+
     def test_unassigned_upcoming_and_overdue_go_to_all_owners(self):
         self._task("无主临期", TODAY + timedelta(days=1))
         self._task("无主逾期", TODAY - timedelta(days=2))

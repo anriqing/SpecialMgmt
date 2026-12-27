@@ -1,0 +1,297 @@
+# 专项管理系统视觉规范（清爽淡雅 · 浅色）
+
+> 适用范围：专项管理系统全部业务页面、登录页、Django 管理后台、邮件通知，以及后续新增的页面与组件。
+> 设计参考样张：[客户满意度提升专项 demo](../demo/customer-satisfaction-initiative.html)
+> 单一事实来源：`static/css/app.css`（全站设计令牌与组件类）；管理后台补充：`static/css/admin.css`。
+
+## 1. 设计目标
+
+- **清爽**：浅色画布、白色卡片、细边框、足够留白，不使用深色面板或厚重阴影。
+- **淡雅**：低饱和雾蓝灰为主色，青绿只作小面积点缀；装饰元素保持克制。
+- **工具感**：适合软件开发部门高频使用，保留左侧栏、内容区和表格台账的高信息密度。
+- **可读性**：正文与辅助文字保持足够对比度；数字、日期统一使用等宽数字（`tabular-nums`）。
+- **轻量**：纯本地 CSS 与系统字体，不引入 CDN、外部字体或新的 UI 框架；桌面端优先，不做手机端专门适配。
+
+### 不要恢复的旧风格
+
+- 深色/黑色背景、红色主按钮、作战室/信号灯式视觉；
+- 印章标签、点阵网格、发光效果、粗重边框、2px 小圆角；
+- 全大写的等宽小标签、DIN/Bahnschrift 展示字体、大号装饰序号。
+
+## 2. 设计令牌
+
+所有颜色、圆角、阴影、字体必须优先通过 `:root` 变量引用，禁止在模板或组件中新增裸色值。
+
+| 用途 | 令牌 | 色值 / 值 | 说明 |
+|---|---|---|---|
+| 页面画布 | `--bg` | `#F5F8F9` | 全站浅灰蓝背景 |
+| 卡片表面 | `--surface` | `#FFFFFF` | 卡片、表单、登录卡片 |
+| 次级表面 | `--surface-soft` | `#F3F7F8` | 备用浅底 |
+| 提示浅底 | `--surface-tint` | `#F8FBFC` | 表单内嵌区、时间线备注等 |
+| 主文字 | `--ink` | `#1E2933` | 标题与正文强调 |
+| 次级文字 | `--ink-soft` | `#44525C` | 正文、表格内容 |
+| 辅助文字 | `--muted` | `#5F707C` | 导航、说明文字 |
+| 更浅辅助文字 | `--faint` | `#637782` | 时间、次要信息；不要继续调浅 |
+| 分割线 | `--line` | `#E2E9EC` | 卡片边框、表格线 |
+| 极浅分割线 | `--line-soft` | `#EDF2F4` | 行分隔、顶部操作条 |
+| 品牌主色 | `--primary` | `#4F6F82` | 雾蓝灰：主按钮、选中态、链接、进度条 |
+| 主色深色 | `--primary-strong` | `#3F5D6F` | 主按钮 hover |
+| 主色浅底 | `--primary-soft` | `#EAF1F4` | 选中项、标签底色 |
+| 主色极浅底 | `--primary-tint` | `#F2F7F9` | 提示、内嵌区域 |
+| 青绿点缀 | `--accent` | `#54A391` | 进度条尾色、少量强调 |
+| 青绿浅底 | `--accent-soft` | `#E8F3F0` | Owner 标签、备注条 |
+| 成功 | `--success` / `--success-soft` | `#3D8C6B` / `#E9F5EF` | 已完成、启用 |
+| 警告 | `--warning` / `--warning-soft` | `#8A5E19` / `#FBF3E4` | 临期、中优先级 |
+| 危险 | `--danger` / `--danger-soft` | `#A54842` / `#F9ECEB` | 逾期、错误、删除、归档 |
+| 卡片圆角 | `--radius-card` | `12px` | `.sheet`、`.initiative-card` 等 |
+| 控件圆角 | `--radius-ctl` | `8px` | 按钮、输入框 |
+| 卡片阴影 | `--shadow-card` | `0 1px 2px rgba(30,41,51,.035), 0 10px 28px -24px rgba(30,41,51,.22)` | 极轻 |
+| 头版阴影 | `--shadow-hero` | `0 1px 2px rgba(30,41,51,.04), 0 16px 40px -32px rgba(30,41,51,.28)` | 专项头版 |
+| 正文字体 | `--sans` | 系统中文无衬线字体栈 | 不加载外部字体 |
+| 等宽数字字体 | `--mono` | Cascadia Mono / Consolas 等 | 仅 ID、代码等少量场景 |
+| 侧栏宽度 | `--rail-w` | `228px` | 应用外壳 |
+| 页面最大宽度 | `--page-max` | `1240px` | 主内容区 |
+
+### 色彩分工原则
+
+- **主色（雾蓝灰）**：主按钮、当前导航、选中态、链接、进度条。每个页面区域原则上只保留一个主按钮。
+- **青绿**：只作小面积点缀（进度条尾色、Owner 标签、结论/备注左侧细线），不要整页铺色。
+- **红色**：只用于逾期、错误、删除、归档、高优先级等警示语义，不作为普通按钮或品牌主色。
+- **绿色**：只用于已完成、启用等成功语义。
+- **琥珀色**：只用于临期、中优先级等提醒语义。
+- **中性色**：未开始、已取消、普通元信息使用灰蓝阶。
+
+## 3. 字体与排版
+
+- 字体栈：`Segoe UI` → `Microsoft YaHei UI` → `Microsoft YaHei` → `PingFang SC` → `Noto Sans SC` → `system-ui`，全部使用系统字体。
+- 基础字号 `14px`，行高 `1.6`；正文与表格内容 `13px–13.5px`；小字说明 `12px–12.5px`。
+- 页面标题 `.page-title`：`26px / 600`；专项头版标题 `.cover-title`：`26px / 600`；卡片标题 `.sheet-title`：`14.5px / 600`。
+- 标题不加衬线体、不加全大写、不使用过重字重；卡片标题前的小色条由 `.sheet-title::before` 自动生成，无需在模板中添加装饰元素。
+- 数字、日期、百分比、进度值用 `font-variant-numeric: tabular-nums`；表格数字可加 `.is-num`。
+- 辅助文字不能浅于 `--faint`；不要用低对比度的浅灰文字承载必要信息。
+
+## 4. 布局与间距
+
+- 应用外壳：`.shell` = 固定左侧栏 `.rail`（`228px`） + 主内容区 `.main`。
+- 页面容器：`.page` 最大 `1240px`，内边距 `24px 30px 44px`。
+- 顶部标题区：`.page-head`（左：面包屑 / 标题 / 副标题；右：`.page-actions`）。
+- 卡片：`.sheet`，白底、1px 边框、`12px` 圆角、内边距 `18px 22px 20px`，卡片间距 `18px`。
+- 两栏：`.layout-split` = 主列 + `336px` 右栏，间距 `18px`。
+- 控件：高度 `34px`（小号 `30px`），圆角 `8px`；卡片内不嵌套多层粗边框。
+- 桌面端优先；窄窗口只做基本的单栏降级，不专门适配手机。
+
+## 5. 组件速查
+
+| 场景 | 类名 | 说明 |
+|---|---|---|
+| 页面标题区 | `.page-head` `.page-head__main` `.crumb` `.page-title` `.page-sub` `.page-actions` | 标准页面顶部 |
+| 卡片 | `.sheet` `.sheet-head` `.sheet-title` `.sheet-link` `.sheet-sub` | 内容容器 |
+| 按钮 | `.btn` + `.btn--primary` / `.btn--outline` / `.btn--danger` / `.btn--ghost`，尺寸 `.btn--sm`、`.btn--block` | 主按钮每区一个 |
+| 表格 | `.table-wrap` `.ledger` `.ledger--compact` `.ledger--wide` | 台账列表；状态用 `.stamp` |
+| 状态胶囊 | `.stamp` + `.stamp--not_started` / `.stamp--in_progress` / `.stamp--done` / `.stamp--cancelled` / `.stamp--overdue` | 任务状态 |
+| 角色/优先级/类型 | `.tag` + `.tag--owner` / `.tag--member` / `.tag--admin` / `.tag--high` / `.tag--medium` / `.tag--low` / `.tag--kind` | 标签 |
+| 进度条 | `.meter` + `.meter--thick` / `.meter--ticks` / `.meter--overdue` / `.meter--muted` | 内部 `<span style="width: …%">` 只用于进度宽度 |
+| 列表行 | `.row-list` `.row-item` `.row-main` `.row-title` `.row-meta` `.row-side` | 目标、遗留事项、会议行 |
+| 时间线 | `.timeline` `.tl-item` `.tl-time` `.tl-body` `.tl-actor` `.tl-note` `.tl-changes` | 最近动态、任务时间线 |
+| 表单 | `.field` `.mini-field` `.form-grid` `.form-actions` `.form-shell` `.help` `.field-error` | 输入框/下拉框全局已有样式 |
+| 筛选 | `.filter-bar` `.filter-grid` `.mini-field` `.filter-actions` `.check-field` | 任务列表筛选 |
+| 附件 | `.att-list` `.att-item` `.att-name` `.att-meta` `.upload-row` | 上传/下载/移除 |
+| 提示 | `.flash-stack` `.flash` + `.flash--success` / `.flash--danger` / `.flash--warning` / `.flash--info`，`.note-strip` | 顶部消息与说明 |
+| 空状态 | `.empty` | 不额外加图标或插画 |
+| 专项卡片 | `.initiative-grid` `.initiative-card` `.initiative-name` `.initiative-progress` `.initiative-foot` | 专项列表 |
+| 专项头版 | `.cover` `.cover-main` `.cover-meta` `.cover-bg` `.cover-aside` `.gauge` `.cover-readout` `.cover-actions` | 专项详情顶部 |
+| 专项统计 | `.stat-hero` `.stat-bar` `.stat-row` `.dot` | 右栏任务统计 |
+| 分页 | `.pager` `.is-current` `.is-disabled` | 列表分页 |
+| 登录 | `.login-page` `.login-shell` `.login-brand` `.login-card` `.login-title` `.login-sub` `.login-error` `.login-foot` | 登录页 |
+
+### 新建业务页面骨架
+
+```django
+{% extends "base.html" %}
+
+{% block title %}页面名称 - 专项管理系统{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__main">
+    <nav class="crumb" aria-label="路径">
+      <a href="{% url 'initiative_list' %}">专项列表</a>
+      <span class="sep">/</span>
+      <span>页面名称</span>
+    </nav>
+    <h1 class="page-title">页面名称</h1>
+    <p class="page-sub">一句话说明这个页面的用途。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn--primary" href="#">主要操作</a>
+  </div>
+</div>
+
+<section class="sheet">
+  <div class="sheet-head">
+    <h2 class="sheet-title">区块标题</h2>
+    <a class="sheet-link" href="#">查看全部</a>
+  </div>
+  <p class="empty">暂无数据</p>
+</section>
+{% endblock %}
+```
+
+## 6. 状态与语义色映射
+
+任务状态由模板直接输出 `stamp stamp--{{ task.status }}`，对应关系固定如下：
+
+| 业务状态 | 类名 | 视觉 |
+|---|---|---|
+| 未开始 | `.stamp--not_started` | 浅灰蓝胶囊、深灰蓝文字 |
+| 进行中 | `.stamp--in_progress` | 浅雾蓝胶囊、雾蓝文字、小圆点 |
+| 已完成 | `.stamp--done` | 浅绿胶囊、绿色文字、小圆点 |
+| 已取消 | `.stamp--cancelled` | 浅灰胶囊、灰蓝文字、删除线 |
+| 已逾期 | `.stamp--overdue` | 浅红胶囊、红色文字、小圆点 |
+| 归档 / 停用 | `.stamp--cancelled` | 中性灰 |
+
+其他语义：
+
+| 业务含义 | 使用的类 |
+|---|---|
+| 专项进行中（头版状态） | `.stamp .stamp--seal` |
+| 专项已归档 | `.stamp .stamp--seal .stamp--archived` |
+| Owner / Member / 管理员 | `.tag--owner` / `.tag--member` / `.tag--admin` |
+| 高 / 中 / 低优先级 | `.tag--high` / `.tag--medium` / `.tag--low` |
+| 任务类型 | `.tag--kind` |
+| 逾期日期 / 逾期进度条 | `.is-danger` / `.meter--overdue` |
+| 临期日期 | `.is-warning` |
+
+不要新增语义之外的颜色用途。例如，不应把“进行中”改成绿色，也不应把普通主按钮改成红色。
+
+## 7. 典型页面模式
+
+### 7.1 列表页
+
+1. `.page-head` 放标题与主要操作；
+2. 筛选区使用 `section.sheet.filter-bar` + `form.filter-grid`；
+3. 数据区使用 `section.sheet` + `.table-wrap` + `table.ledger`；
+4. 分页使用 `.pager`；
+5. 表格中的标题链接保持低调，只有当前行状态保留语义色。
+
+### 7.2 详情页
+
+1. `.page-head` 放面包屑、标题、状态标签、主要操作；
+2. `.layout-split` 左侧放主要内容（更新进展、任务信息、描述、附件），右侧放时间线等辅助信息；
+3. 信息展示使用 `.info-grid`；
+4. 结论类长文本使用 `.conclusion-text`（浅底 + 青绿细线）；
+5. 进展说明 / 变更明细使用 `.tl-note` / `.tl-changes`。
+
+### 7.3 表单页
+
+1. 外层 `.form-shell`（最大宽度 `820px`），卡片 `.sheet`；
+2. 字段使用 `.form-grid` + `.field`，长文本字段加 `.field--wide`；
+3. 按钮区使用 `.form-actions`，主按钮 `.btn--primary`，取消 `.btn--outline`；
+4. 错误使用 `.field-error`，帮助说明使用 `.help`；
+5. 内嵌列表（遗留事项、进展更新）使用 `.leftover-row` / `.progress-inline` 的浅底区块。
+
+### 7.4 专项详情页头版
+
+- 使用现有 `article.cover` 结构，无需自行拼装；
+- 左侧：面包屑、标题、`.cover-meta`（可带内联 SVG 图标）、`.cover-bg` 背景说明；
+- 右侧：`.gauge` 环形进度（`style="--p: NN;"`）+ `.cover-state` 状态与任务概况；
+- 底部：`.cover-actions`，主操作靠右，管理入口靠左；
+- 头版进度环的 `--p` 已是模板约定，不要改成固定宽度进度条。
+
+### 7.5 图标
+
+- 可用图标定义在 `templates/_icons.html`（`i-list`、`i-tasks`、`i-users`、`i-plus`、`i-sliders`、`i-logout`、`i-calendar`、`i-user`、`i-target`、`i-video`、`i-arrow-right`、`i-chevron-right`、`i-edit`、`i-archive`、`i-paperclip`、`i-upload`、`i-inbox`）。
+- 在模板中使用：
+
+```django
+<svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+```
+
+- 图标仅作语义辅助，不堆叠装饰图标；新增图标沿用 24×24 viewBox、1.7 描边，并加到 `templates/_icons.html`。
+
+## 8. 特殊范围
+
+### Django 管理后台
+
+- 模板覆盖：`templates/admin/base_site.html`（品牌区、加载 `admin.css`、关闭暗色模式）；
+- 样式：`static/css/admin.css`，通过覆盖 Django admin 的 CSS 变量与关键选择器实现浅色主题；
+- 不修改 `.venv` 或 `site-packages` 中的 Django 文件；
+- 后台仍保留原有功能布局，仅统一品牌色、顶栏、卡片、按钮、表单、表格与登录页。
+
+### 邮件通知
+
+- 纯文本正文保持可读、可测试（`EmailMultiAlternatives` 的 `body`）；
+- HTML 版本模板：`templates/emails/task_notification.html`；
+- 统一发送入口：`initiatives/services/notifications.py` 中的 `_send_task_email()`；
+- 邮件客户端兼容性有限，HTML 邮件必须使用内联样式和表格布局，不引用外部 CSS、图片或字体；
+- 邮件配色与全站令牌一致：背景 `#F5F8F9`、卡片 `#FFFFFF`、主按钮 `#4F6F82`、状态徽标按语义色。
+
+### 登录页
+
+- 使用 `.login-page` + `.login-shell` + `.login-brand` + `.login-card`；
+- 居中白色卡片，柔和浅色径向背景；不恢复左右分栏深色宣传区。
+
+## 9. 新页面开发流程（自动遵循约束）
+
+本仓库已在根目录配置 `AGENTS.md` 与 `CLAUDE.md`，后续在本仓库工作的 AI 编码代理和开发者应先阅读本规范。新增或修改页面时按以下顺序执行：
+
+1. **先读规范**：确认任务是否涉及页面、组件、管理后台或邮件；
+2. **复用骨架**：业务页面继承 `templates/base.html`，使用第 5 节的页面骨架与组件类；
+3. **只加令牌驱动的样式**：需要新样式时，在 `static/css/app.css` 中复用 `:root` 变量，优先扩展现有类；禁止模板内联颜色；
+4. **不引入外部依赖**：不添加 CDN、Google Fonts、Tailwind、新的图标库或 UI 框架；
+5. **保持信息架构**：不擅自删改字段、表格列、操作入口；如确需调整，先与需求方确认；
+6. **文档同步**：新增组件类或改变视觉规则时，同步更新本文件；重要视觉改动可同步更新参考样张 `demo/customer-satisfaction-initiative.html`；
+7. **验证**：运行测试，并用真实数据渲染 1440px 宽度检查；业务页面、登录页、后台、邮件至少各覆盖一次。
+
+### 代码评审快速检查
+
+- [ ] 页面继承 `base.html`，未自建 `body` / 导航外壳；
+- [ ] 标题区使用 `.page-head`，内容容器使用 `.sheet`，表格使用 `.ledger`；
+- [ ] 主按钮只有一个，危险操作用 `.btn--danger`；
+- [ ] 状态/优先级/角色使用 `.stamp` / `.tag` 及对应语义类；
+- [ ] 没有新增裸色值、暗色面板、红色主按钮、发光/点阵/印章装饰；
+- [ ] 没有外部字体、CDN、图标库或 UI 框架依赖；
+- [ ] 数字使用等宽数字；辅助文字可读；
+- [ ] 桌面端 1440px 渲染正常；窄屏降级不破坏布局；
+- [ ] 相关测试通过。
+
+## 10. 验证命令
+
+```powershell
+# Windows（项目根目录）
+.\.venv\Scripts\python.exe manage.py test
+
+# Linux / macOS
+python manage.py test
+```
+
+重点页面建议人工检查：
+
+- 登录页 `/login/`
+- 专项列表 `/`
+- 专项详情 `/initiatives/<id>/`
+- 任务列表 `/initiatives/<id>/tasks/`
+- 我的任务 `/my-tasks/`
+- 用户管理 `/manage/users/`
+- 管理后台 `/admin/` 与 `/admin/login/`
+- 邮件通知：测试断言 HTML alternative 存在，并抽查 `templates/emails/task_notification.html`
+
+## 11. 相关文件
+
+| 文件 | 作用 |
+|---|---|
+| `static/css/app.css` | 全站设计令牌与组件样式（唯一事实来源） |
+| `static/css/admin.css` | Django 管理后台浅色主题 |
+| `templates/base.html` | 应用外壳、侧栏、消息条 |
+| `templates/_icons.html` | 全站内联 SVG 图标 |
+| `templates/registration/login.html` | 业务登录页 |
+| `templates/admin/base_site.html` | 后台品牌区与样式加载 |
+| `templates/emails/task_notification.html` | 邮件 HTML 模板 |
+| `initiatives/services/notifications.py` | 邮件发送与模板上下文 |
+| `demo/customer-satisfaction-initiative.html` | 已确认的视觉参考样张 |
+| `docs/ui-style-guide.md` | 本规范 |
+| `AGENTS.md` / `CLAUDE.md` | 仓库级开发约束（自动提醒读取本规范） |
+
+---
+
+最后更新：2026-12-27
