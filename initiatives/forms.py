@@ -4,12 +4,12 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
-from initiatives.models import Initiative
+from initiatives.models import Goal, Initiative, Priority
 
 User = get_user_model()
 
 
-def _owner_queryset():
+def active_user_queryset():
     return User.objects.filter(is_active=True).order_by("display_name", "username")
 
 _LEFTOVER_KEYS = (
@@ -92,7 +92,7 @@ class InitiativeForm(forms.ModelForm):
 
 class InitiativeCreateForm(InitiativeForm):
     owners = forms.ModelMultipleChoiceField(
-        queryset=_owner_queryset(),
+        queryset=active_user_queryset(),
         label="Owner",
         error_messages={
             "required": "至少需要指定一名 Owner",
@@ -103,7 +103,7 @@ class InitiativeCreateForm(InitiativeForm):
 
 class OwnersForm(forms.Form):
     owners = forms.ModelMultipleChoiceField(
-        queryset=_owner_queryset(),
+        queryset=active_user_queryset(),
         label="Owner",
         error_messages={
             "required": "至少需要指定一名 Owner",
@@ -114,10 +114,74 @@ class OwnersForm(forms.Form):
 
 class MemberAddForm(forms.Form):
     user = forms.ModelChoiceField(
-        queryset=User.objects.filter(is_active=True).order_by("display_name", "username"),
+        queryset=active_user_queryset(),
         label="用户",
         error_messages={
             "required": "请选择要添加的用户",
             "invalid_choice": "所选用户无效",
         },
     )
+
+
+class GoalForm(forms.ModelForm):
+    class Meta:
+        model = Goal
+        fields = ["title", "description"]
+        labels = {
+            "title": "名称",
+            "description": "描述",
+        }
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+        }
+        error_messages = {
+            "title": {
+                "required": "请填写目标名称",
+                "max_length": "目标名称不能超过 200 个字符",
+            },
+        }
+
+
+class SubGoalForm(forms.Form):
+    goal = forms.ModelChoiceField(
+        queryset=Goal.objects.none(),
+        label="所属目标",
+        error_messages={
+            "required": "请选择所属目标",
+            "invalid_choice": "所选目标无效",
+        },
+    )
+    title = forms.CharField(
+        max_length=200,
+        label="标题",
+        error_messages={
+            "required": "请填写子目标标题",
+            "max_length": "子目标标题不能超过 200 个字符",
+        },
+    )
+    description = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 2}),
+        required=False,
+        label="描述",
+    )
+    assignee = forms.ModelChoiceField(
+        queryset=active_user_queryset(),
+        required=False,
+        label="负责人",
+        error_messages={"invalid_choice": "所选负责人无效"},
+    )
+    priority = forms.ChoiceField(
+        choices=Priority.choices,
+        initial=Priority.MEDIUM,
+        label="优先级",
+    )
+    due_date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+        label="截止日期",
+        error_messages={"invalid": "截止日期格式无效"},
+    )
+
+    def __init__(self, *args, initiative, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["goal"].queryset = initiative.goals.all()

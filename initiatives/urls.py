@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .views import goals as goal_views
 from .views import initiatives as initiative_views
 from .views import members as member_views
 
@@ -17,4 +18,8 @@ urlpatterns = [
         member_views.member_remove,
         name="member_remove",
     ),
+    path("initiatives/<int:pk>/goals/", goal_views.goal_list, name="goal_list"),
+    path("initiatives/<int:pk>/goals/new/", goal_views.goal_create, name="goal_create"),
+    path("goals/<int:pk>/edit/", goal_views.goal_edit, name="goal_edit"),
+    path("initiatives/<int:pk>/subgoals/new/", goal_views.subgoal_create, name="subgoal_create"),
 ]

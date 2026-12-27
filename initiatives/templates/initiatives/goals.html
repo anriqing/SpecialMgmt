@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}目标与子目标 - {{ initiative.name }} - 专项管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 mb-1">目标与子目标：{{ initiative.name }}</h1>
+    <div class="text-muted small">管理该专项的目标与子目标</div>
+  </div>
+  <div>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
+  </div>
+</div>
+
+{% if can_edit %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5 card-title">新增目标</h2>
+      <form method="post" action="{% url 'goal_create' initiative.pk %}" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <div class="col-md-4">
+          <label class="form-label" for="{{ goal_form.title.id_for_label }}">{{ goal_form.title.label }}</label>
+          {{ goal_form.title }}
+        </div>
+        <div class="col-md-5">
+          <label class="form-label" for="{{ goal_form.description.id_for_label }}">{{ goal_form.description.label }}</label>
+          {{ goal_form.description }}
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-primary">新增目标</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endif %}
+
+{% if rows %}
+  {% for item in rows %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+          <div>
+            <h2 class="h5 card-title mb-1">{{ item.goal.title }}</h2>
+            {% if item.goal.description %}
+              <div class="text-muted small">{{ item.goal.description|linebreaksbr }}</div>
+            {% else %}
+              <div class="text-muted small">暂无描述</div>
+            {% endif %}
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="small">{% if item.progress is None %}—{% else %}{{ item.progress }}%{% endif %}</span>
+            {% if can_edit %}
+              <a class="btn btn-outline-secondary btn-sm" href="{% url 'goal_edit' item.goal.pk %}">编辑目标</a>
+            {% endif %}
+          </div>
+        </div>
+        <div class="progress mb-3" style="height: 8px;">
+          <div class="progress-bar" role="progressbar" style="width: {% if item.progress is None %}0{% else %}{{ item.progress }}{% endif %}%" aria-valuenow="{% if item.progress is None %}0{% else %}{{ item.progress }}{% endif %}" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+
+        {% if item.subgoals %}
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-3">
+              <thead>
+                <tr>
+                  <th>标题</th>
+                  <th>负责人</th>
+                  <th>状态</th>
+                  <th>进度</th>
+                  <th>截止日期</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for task in item.subgoals %}
+                  <tr>
+                    <td><a class="text-decoration-none" href="/tasks/{{ task.pk }}/">{{ task.title }}</a></td>
+                    <td>{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</td>
+                    <td><span class="badge bg-light text-dark">{{ task.get_status_display }}</span></td>
+                    <td>
+                      <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height: 6px; min-width: 60px;">
+                          <div class="progress-bar" role="progressbar" style="width: {{ task.progress }}%" aria-valuenow="{{ task.progress }}" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                        <span class="small text-nowrap">{{ task.progress }}%</span>
+                      </div>
+                    </td>
+                    <td class="small {% if task.is_overdue %}text-danger{% endif %}">{{ task.due_date|date:"Y-m-d"|default:"—" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted small mb-3">暂无子目标</p>
+        {% endif %}
+
+        {% if can_edit %}
+          <form method="post" action="{% url 'subgoal_create' initiative.pk %}" class="row g-2 align-items-end border-top pt-3">
+            {% csrf_token %}
+            <div class="col-md-2">
+              <label class="form-label small" for="id_goal_{{ item.goal.pk }}">所属目标</label>
+              <select name="goal" id="id_goal_{{ item.goal.pk }}" class="form-select form-select-sm" required>
+                {% for r in rows %}
+                  <option value="{{ r.goal.pk }}" {% if r.goal.pk == item.goal.pk %}selected{% endif %}>{{ r.goal.title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small" for="{{ subgoal_form.title.id_for_label }}">{{ subgoal_form.title.label }}</label>
+              {{ subgoal_form.title }}
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small" for="{{ subgoal_form.description.id_for_label }}">{{ subgoal_form.description.label }}</label>
+              {{ subgoal_form.description }}
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small" for="{{ subgoal_form.assignee.id_for_label }}">{{ subgoal_form.assignee.label }}</label>
+              {{ subgoal_form.assignee }}
+            </div>
+            <div class="col-md-1">
+              <label class="form-label small" for="{{ subgoal_form.priority.id_for_label }}">{{ subgoal_form.priority.label }}</label>
+              {{ subgoal_form.priority }}
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small" for="{{ subgoal_form.due_date.id_for_label }}">{{ subgoal_form.due_date.label }}</label>
+              {{ subgoal_form.due_date }}
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-outline-primary btn-sm">新增子目标</button>
+            </div>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+{% else %}
+  <div class="card">
+    <div class="card-body">
+      <p class="text-muted mb-0">暂无目标</p>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
