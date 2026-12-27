@@ -114,20 +114,7 @@
       </div>
     {% endif %}
 
-    <div class="card mb-3">
-      <div class="card-body">
-        <h2 class="h5 card-title">附件</h2>
-        {% if attachments %}
-          <ul class="list-group list-group-flush">
-            {% for item in attachments %}
-              <li class="list-group-item px-0">{{ item.attachment.original_name }}</li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="text-muted mb-0">暂无附件</p>
-        {% endif %}
-      </div>
-    </div>
+    {% include "initiatives/_attachments.html" %}
   </div>
 
   <div class="col-lg-4">

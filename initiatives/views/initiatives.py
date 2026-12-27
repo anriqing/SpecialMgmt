@@ -1,20 +1,27 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from initiatives.forms import InitiativeCreateForm, InitiativeForm, OwnersForm
-from initiatives.models import Initiative, Role, TaskKind, TaskStatus
+from initiatives.models import Attachment, Initiative, Role, TaskKind, TaskStatus
 from initiatives.services.initiatives import (
     create_initiative,
     set_archived,
     update_initiative,
     update_owners,
 )
-from initiatives.services.permissions import can_edit_initiative, get_role, is_system_admin
+from initiatives.services.permissions import (
+    can_delete_attachment,
+    can_edit_initiative,
+    can_upload_attachment,
+    get_role,
+    is_system_admin,
+)
 from initiatives.services.progress import goal_progress, initiative_progress, task_stats
 
 User = get_user_model()
@@ -58,6 +65,15 @@ def initiative_detail(request, pk):
         .select_related("user")
         .order_by("user__display_name", "user__username")
     ]
+    attachments = [
+        {"attachment": attachment, "can_delete": can_delete_attachment(user, attachment)}
+        for attachment in Attachment.objects.filter(
+            content_type=ContentType.objects.get_for_model(initiative),
+            object_id=initiative.pk,
+        )
+        .select_related("uploaded_by")
+        .order_by("-uploaded_at")
+    ]
     context = {
         "initiative": initiative,
         "goals": goals,
@@ -65,8 +81,8 @@ def initiative_detail(request, pk):
         "recent_meetings": list(initiative.meetings.select_related("host")[:3]),
         "leftover_tasks": leftover_tasks,
         "activities": list(initiative.activities.select_related("actor")[:10]),
-        "attachments": [],
-        "can_upload_attachment": False,
+        "attachments": attachments,
+        "can_upload_attachment": can_upload_attachment(user, initiative),
         "attachment_target_type": "initiative",
         "attachment_target_id": initiative.pk,
         "can_edit": can_edit_initiative(user, initiative),

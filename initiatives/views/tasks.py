@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import F, Q
@@ -14,9 +15,10 @@ from initiatives.forms import (
     TaskProgressForm,
     active_user_queryset,
 )
-from initiatives.models import ActivityLog, Initiative, Task, TaskKind, TaskStatus
+from initiatives.models import ActivityLog, Attachment, Initiative, Task, TaskKind, TaskStatus
 from initiatives.services.exports import export_tasks_xlsx
 from initiatives.services.permissions import (
+    can_delete_attachment,
     can_edit_initiative,
     can_edit_task,
     can_update_task_progress,
@@ -122,6 +124,15 @@ def task_detail(request, pk):
         .select_related("actor")
         .order_by("-created_at", "-id")
     )
+    attachments = [
+        {"attachment": attachment, "can_delete": can_delete_attachment(request.user, attachment)}
+        for attachment in Attachment.objects.filter(
+            content_type=ContentType.objects.get_for_model(task),
+            object_id=task.pk,
+        )
+        .select_related("uploaded_by")
+        .order_by("-uploaded_at")
+    ]
     context = {
         "task": task,
         "initiative": initiative,
@@ -131,7 +142,7 @@ def task_detail(request, pk):
         ),
         "can_edit": can_edit,
         "can_update": can_update_task_progress(request.user, task),
-        "attachments": [],
+        "attachments": attachments,
         "can_upload_attachment": can_upload_attachment(request.user, task),
         "attachment_target_type": "task",
         "attachment_target_id": task.pk,

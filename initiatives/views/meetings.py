@@ -1,12 +1,17 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 
 from initiatives.forms import MeetingForm, parse_leftover_rows
-from initiatives.models import Initiative, Meeting
+from initiatives.models import Attachment, Initiative, Meeting
 from initiatives.services.meetings import save_meeting
-from initiatives.services.permissions import can_edit_initiative
+from initiatives.services.permissions import (
+    can_delete_attachment,
+    can_edit_initiative,
+    can_upload_attachment,
+)
 
 
 def _form_fields(cleaned_data) -> dict:
@@ -52,13 +57,22 @@ def meeting_detail(request, pk):
         Meeting.objects.select_related("initiative", "host"), pk=pk
     )
     initiative = meeting.initiative
+    attachments = [
+        {"attachment": attachment, "can_delete": can_delete_attachment(request.user, attachment)}
+        for attachment in Attachment.objects.filter(
+            content_type=ContentType.objects.get_for_model(meeting),
+            object_id=meeting.pk,
+        )
+        .select_related("uploaded_by")
+        .order_by("-uploaded_at")
+    ]
     context = {
         "meeting": meeting,
         "initiative": initiative,
         "leftover_tasks": meeting.leftover_tasks.select_related("assignee").order_by("id"),
         "can_edit": can_edit_initiative(request.user, initiative),
-        "attachments": [],
-        "can_upload_attachment": False,
+        "attachments": attachments,
+        "can_upload_attachment": can_upload_attachment(request.user, meeting),
         "attachment_target_type": "meeting",
         "attachment_target_id": meeting.pk,
     }

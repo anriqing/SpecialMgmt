@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .views import attachments as attachment_views
 from .views import goals as goal_views
 from .views import initiatives as initiative_views
 from .views import meetings as meeting_views
@@ -35,4 +36,19 @@ urlpatterns = [
     path("initiatives/<int:pk>/meetings/new/", meeting_views.meeting_create, name="meeting_create"),
     path("meetings/<int:pk>/", meeting_views.meeting_detail, name="meeting_detail"),
     path("meetings/<int:pk>/edit/", meeting_views.meeting_edit, name="meeting_edit"),
+    path(
+        "attachments/<str:target_type>/<int:object_id>/upload/",
+        attachment_views.attachment_upload,
+        name="attachment_upload",
+    ),
+    path(
+        "attachments/<int:pk>/download/",
+        attachment_views.attachment_download,
+        name="attachment_download",
+    ),
+    path(
+        "attachments/<int:pk>/delete/",
+        attachment_views.attachment_delete,
+        name="attachment_delete",
+    ),
 ]
