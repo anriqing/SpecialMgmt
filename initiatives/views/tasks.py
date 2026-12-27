@@ -238,5 +238,35 @@ def task_progress(request, pk):
 
 @login_required
 def my_tasks(request):
-    # Placeholder route so redirects to /my-tasks/ resolve; Task 18 implements the page.
-    return HttpResponse("我的任务")
+    show_all = request.GET.get("show") == "all"
+    queryset = (
+        Task.objects.filter(assignee=request.user, initiative__is_archived=False)
+        .exclude(status=TaskStatus.CANCELLED)
+        .select_related("initiative", "goal", "meeting", "assignee")
+    )
+    if not show_all:
+        queryset = queryset.exclude(status=TaskStatus.DONE)
+    tasks = list(queryset.order_by(F("due_date").asc(nulls_last=True), "-created_at"))
+    overdue = [t for t in tasks if t.is_overdue]
+    upcoming = [t for t in tasks if not t.is_overdue and t.is_upcoming]
+    done = [t for t in tasks if t.status == TaskStatus.DONE]
+    other = [
+        t
+        for t in tasks
+        if t.status not in (TaskStatus.DONE, TaskStatus.CANCELLED)
+        and not t.is_overdue
+        and not t.is_upcoming
+    ]
+    for task in tasks:
+        task.progress_form = TaskProgressForm(
+            initial={"status": task.status, "progress": task.progress},
+            auto_id=f"task_{task.pk}_%s",
+        )
+    context = {
+        "overdue": overdue,
+        "upcoming": upcoming,
+        "other": other,
+        "done": done,
+        "show_all": show_all,
+    }
+    return render(request, "initiatives/my_tasks.html", context)

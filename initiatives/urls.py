@@ -29,6 +29,5 @@ urlpatterns = [
     path("tasks/<int:pk>/edit/", task_views.task_edit, name="task_edit"),
     path("initiatives/<int:pk>/tasks/new/", task_views.task_create, name="task_create"),
     path("tasks/<int:pk>/progress/", task_views.task_progress, name="task_progress"),
-    # Placeholder so progress redirects to /my-tasks/ resolve; Task 18 adds the named route.
-    path("my-tasks/", task_views.my_tasks),
+    path("my-tasks/", task_views.my_tasks, name="my_tasks"),
 ]
