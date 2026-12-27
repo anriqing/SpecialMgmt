@@ -65,6 +65,17 @@ class LdapSyncTests(TestCase):
         self.assertEqual(second, {"created": [], "updated": ["alice"], "conflicts": ["admin"]})
         self.assertEqual(User.objects.get(username="alice").display_name, "Alice Z")
 
+    def test_sync_keeps_existing_fields_when_ldap_attributes_absent(self):
+        user = User.objects.create_user(
+            username="bob", display_name="Bob Li", email="bob@example.com", is_ldap=True
+        )
+        result = sync_ldap_users(searcher=lambda: [
+            ("cn=bob,dc=x", {"sAMAccountName": [b"bob"]}),
+        ])
+        self.assertEqual(result, {"created": [], "updated": ["bob"], "conflicts": []})
+        user.refresh_from_db()
+        self.assertEqual((user.display_name, user.email), ("Bob Li", "bob@example.com"))
+
     def test_command_disabled_prints_message(self):
         out = StringIO()
         call_command("sync_ldap_users", stdout=out)

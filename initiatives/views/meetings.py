@@ -124,7 +124,7 @@ def meeting_edit(request, pk):
     if not can_edit_initiative(request.user, initiative):
         raise PermissionDenied("无权编辑该会议纪要")
     if request.method == "POST":
-        form = MeetingForm(request.POST)
+        form = MeetingForm(request.POST, meeting=meeting)
         leftover_rows = []
         if form.is_valid():
             try:
@@ -156,7 +156,8 @@ def meeting_edit(request, pk):
                 "other_attendees": meeting.other_attendees,
                 "content": meeting.content,
                 "conclusions": meeting.conclusions,
-            }
+            },
+            meeting=meeting,
         )
         leftover_rows = _leftover_rows(meeting)
     context = {

@@ -75,3 +75,30 @@ class MeetingViewTests(TestCase):
                                            leftover_assignee=[""], leftover_due_date=[""]))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(Meeting.objects.count(), 0)
+
+    def test_edit_keeps_deactivated_host_attendee_and_leftover_assignee(self):
+        self.client.force_login(self.owner)
+        self.client.post(
+            f"/initiatives/{self.init.pk}/meetings/new/",
+            self._post(host=self.member.pk, title="停用前"),
+        )
+        m = Meeting.objects.get(initiative=self.init, title="停用前")
+        t = m.leftover_tasks.get()
+        self.member.is_active = False
+        self.member.save(update_fields=["is_active"])
+        resp = self.client.get(f"/meetings/{m.pk}/edit/")
+        self.assertContains(resp, "已停用")
+        resp = self.client.post(
+            f"/meetings/{m.pk}/edit/",
+            self._post(title="停用后", host=self.member.pk,
+                       attendees=[self.owner.pk, self.member.pk],
+                       leftover_id=[str(t.pk)], leftover_title=["补充方案"],
+                       leftover_description=[""], leftover_assignee=[str(self.member.pk)],
+                       leftover_due_date=["2027-01-10"]),
+        )
+        self.assertRedirects(resp, f"/meetings/{m.pk}/")
+        m.refresh_from_db()
+        t.refresh_from_db()
+        self.assertEqual((m.title, m.host_id), ("停用后", self.member.pk))
+        self.assertEqual(set(m.attendees.values_list("pk", flat=True)), {self.owner.pk, self.member.pk})
+        self.assertEqual(t.assignee_id, self.member.pk)

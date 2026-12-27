@@ -74,3 +74,19 @@ class SaveMeetingTests(TestCase):
             save_meeting(actor=self.member, initiative=self.init, fields=self._fields())
         with self.assertRaises(ValidationError):
             save_meeting(actor=self.owner, initiative=self.init, fields=self._fields(conclusions="  "))
+
+    def test_deactivated_leftover_assignee_kept_only_on_own_row(self):
+        m = save_meeting(actor=self.owner, initiative=self.init, fields=self._fields(), leftovers=[self._row()])
+        t = m.leftover_tasks.get()
+        self.member.is_active = False
+        self.member.save(update_fields=["is_active"])
+        other = User.objects.create_user(username="inactive2", password="x", is_active=False)
+        save_meeting(actor=self.owner, initiative=self.init, meeting=m,
+                     fields=self._fields(conclusions="结论2"),
+                     leftovers=[self._row(id=t.pk, title="改标题", assignee_id=self.member.pk)])
+        t.refresh_from_db()
+        self.assertEqual(t.assignee_id, self.member.pk)
+        with self.assertRaises(ValidationError):
+            save_meeting(actor=self.owner, initiative=self.init, meeting=m,
+                         fields=self._fields(conclusions="结论3"),
+                         leftovers=[self._row(id=t.pk, assignee_id=other.pk)])

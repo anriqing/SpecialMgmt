@@ -3,6 +3,7 @@ from datetime import date
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from initiatives.models import Goal, Initiative, Priority, Task, TaskKind, TaskStatus
 
@@ -11,6 +12,32 @@ User = get_user_model()
 
 def active_user_queryset():
     return User.objects.filter(is_active=True).order_by("display_name", "username")
+
+
+def user_queryset_with_current(current_ids=()):
+    """Active users plus any referenced users that have since been deactivated."""
+    ids = [pk for pk in current_ids if pk]
+    if not ids:
+        return active_user_queryset()
+    return User.objects.filter(Q(is_active=True) | Q(pk__in=ids)).order_by(
+        "display_name", "username"
+    )
+
+
+def user_label(user) -> str:
+    if user.is_active:
+        return user.label
+    return f"{user.label}（已停用）"
+
+
+class UserChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return user_label(obj)
+
+
+class UserMultipleChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj):
+        return user_label(obj)
 
 _LEFTOVER_KEYS = (
     "leftover_id",
@@ -232,6 +259,13 @@ class TaskCreateForm(forms.Form):
 
 
 class TaskEditForm(forms.ModelForm):
+    assignee = UserChoiceField(
+        queryset=active_user_queryset(),
+        required=False,
+        label="负责人",
+        error_messages={"invalid_choice": "所选负责人无效"},
+    )
+
     class Meta:
         model = Task
         fields = [
@@ -272,7 +306,9 @@ class TaskEditForm(forms.ModelForm):
     def __init__(self, *args, initiative, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["goal"].queryset = initiative.goals.all()
-        self.fields["assignee"].queryset = active_user_queryset()
+        self.fields["assignee"].queryset = user_queryset_with_current(
+            [self.instance.assignee_id]
+        )
 
     def clean_goal(self):
         goal = self.cleaned_data.get("goal")
@@ -331,13 +367,13 @@ class MeetingForm(forms.Form):
         label="地点",
         error_messages={"max_length": "会议地点不能超过 200 个字符"},
     )
-    host = forms.ModelChoiceField(
+    host = UserChoiceField(
         queryset=active_user_queryset(),
         required=False,
         label="主持人",
         error_messages={"invalid_choice": "所选主持人无效"},
     )
-    attendees = forms.ModelMultipleChoiceField(
+    attendees = UserMultipleChoiceField(
         queryset=active_user_queryset(),
         required=False,
         label="参会人",
@@ -355,5 +391,28 @@ class MeetingForm(forms.Form):
         error_messages={"required": "请填写会议结论"},
     )
 
+    def __init__(self, *args, meeting=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        host_id = meeting.host_id if meeting is not None else None
+        attendee_ids = (
+            list(meeting.attendees.values_list("pk", flat=True))
+            if meeting is not None
+            else []
+        )
+        self._leftover_assignee_ids = (
+            list(
+                meeting.leftover_tasks.filter(assignee__isnull=False).values_list(
+                    "assignee_id", flat=True
+                )
+            )
+            if meeting is not None
+            else []
+        )
+        self.fields["host"].queryset = user_queryset_with_current([host_id])
+        self.fields["attendees"].queryset = user_queryset_with_current(attendee_ids)
+
     def assignee_options(self):
-        return active_user_queryset()
+        return [
+            {"pk": user.pk, "label": user_label(user)}
+            for user in user_queryset_with_current(self._leftover_assignee_ids)
+        ]

@@ -123,11 +123,19 @@ def _validate_leftovers(*, meeting, leftovers):
 
     users = {}
     if assignee_ids:
-        users = {user.pk: user for user in User.objects.filter(pk__in=assignee_ids, is_active=True)}
-        if len(users) != len(assignee_ids):
-            raise ValidationError("负责人不存在或已停用")
+        users = {user.pk: user for user in User.objects.filter(pk__in=assignee_ids)}
     for row in normalized:
-        row["assignee"] = users.get(row.pop("assignee_id"))
+        assignee_id = row.pop("assignee_id")
+        if assignee_id is not None:
+            assignee = users.get(assignee_id)
+            keeps_current = (
+                row["id"] is not None and existing[row["id"]].assignee_id == assignee_id
+            )
+            if assignee is None or (not assignee.is_active and not keeps_current):
+                raise ValidationError("负责人不存在或已停用")
+            row["assignee"] = assignee
+        else:
+            row["assignee"] = None
     return normalized, existing
 
 

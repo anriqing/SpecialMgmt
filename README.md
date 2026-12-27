@@ -119,10 +119,13 @@ sudo journalctl -u specialmgmt -f
 ```bash
 sudo cp deploy/nginx.conf /etc/nginx/sites-available/specialmgmt
 sudo ln -s /etc/nginx/sites-available/specialmgmt /etc/nginx/sites-enabled/specialmgmt
+# 移除 Ubuntu nginx 自带的 default 站点：它占用 80 端口的 default_server，
+# 而本配置使用 server_name _，不移除时请求会被 default 站点接管，应用无法访问
+sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-`deploy/nginx.conf` 监听 80 端口，`client_max_body_size 25m`（对应附件上限 20 MB），`/static/` 直接指向 `/opt/specialmgmt/staticfiles/`，其余请求反代到 `127.0.0.1:8000`。**不配置 `/media/` 直出**——附件一律经登录校验后的应用视图下载。
+`deploy/nginx.conf` 监听 80 端口，`client_max_body_size 25m`（对应附件上限 20 MB），`/static/` 直接指向 `/opt/specialmgmt/staticfiles/`，其余请求反代到 `127.0.0.1:8000`。**不配置 `/media/` 直出**——附件一律经登录校验后的应用视图下载。若使用正式域名，可将 `deploy/nginx.conf` 中的 `server_name _;` 改为实际域名（并在 `.env` 的 `ALLOWED_HOSTS` 中加入该域名），此时可保留系统 default 站点。
 
 ### 6. cron 定时任务
 
@@ -190,7 +193,7 @@ cron 按服务器本地时区执行，请确认服务器时区为 `Asia/Shanghai
 2. 在 `.env` 中设置 `LDAP_ENABLED=true`，填写 `LDAP_SERVER_URI`、`LDAP_BIND_DN`、`LDAP_BIND_PASSWORD`、`LDAP_USER_SEARCH_BASE`、`LDAP_USER_SEARCH_FILTER` 等；需要限制登录人员时填写 `LDAP_REQUIRED_GROUP`。
 3. 重启服务：`sudo systemctl restart specialmgmt`。此时认证后端为 `[LDAPBackend, ModelBackend]`，LDAP 用户首次登录自动创建本地账号（`is_ldap=True`）并同步显示名、邮箱；本地账号仍可登录作为应急兜底。
 4. 运行 `sudo -u specialmgmt .venv/bin/python manage.py sync_ldap_users`，按 `LDAP_SYNC_USER_FILTER` 将 LDAP 用户批量同步到本地用户表，使从未登录过的人也能被选为负责人/参会人；也可在 `deploy/crontab.example` 中启用每日 07:00 的定时同步。`LDAP_ENABLED=false` 时该命令会提示并跳过。
-5. 同名冲突处理：若本地已存在同用户名且 `is_ldap=False` 的账号，LDAP 登录会被拒绝、同步会跳过该用户并在输出中列出冲突用户名；管理员需先在 `/admin/` 中重命名或停用本地账号后再同步。`is_ldap=True` 的账号不能用本地密码登录。
+5. 同名冲突处理：若本地已存在同用户名且 `is_ldap=False` 的账号，LDAP 登录会被拒绝、同步会跳过该用户并在输出中列出冲突用户名；管理员需先在 `/admin/` 中重命名或删除本地账号后再同步。`is_ldap=True` 的账号不能用本地密码登录。
 
 ## 角色与权限
 

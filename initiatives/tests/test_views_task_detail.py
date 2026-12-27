@@ -87,3 +87,20 @@ class TaskDetailViewTests(TestCase):
         set_archived(initiative=self.init, actor=self.admin, archived=True)
         self.client.force_login(self.owner)
         self.assertEqual(self.client.get(f"/tasks/{self.task.pk}/edit/").status_code, 403)
+
+    def test_edit_keeps_deactivated_assignee_when_saving_other_fields(self):
+        self.member.is_active = False
+        self.member.save(update_fields=["is_active"])
+        self.client.force_login(self.owner)
+        url = f"/tasks/{self.task.pk}/edit/"
+        resp = self.client.get(url)
+        self.assertContains(resp, "已停用")
+        self.assertContains(resp, f'<option value="{self.member.pk}" selected>')
+        resp = self.client.post(url, self._edit_data(title="只改标题", assignee=self.member.pk))
+        self.assertRedirects(resp, f"/tasks/{self.task.pk}/")
+        self.task.refresh_from_db()
+        self.assertEqual((self.task.title, self.task.assignee_id), ("只改标题", self.member.pk))
+        logs = ActivityLog.objects.filter(entity_type="task", entity_id=self.task.pk)
+        self.assertFalse(logs.filter(action="assigned").exists())
+        self.assertFalse(logs.filter(summary__contains="取消任务").exists())
+        self.assertTrue(logs.filter(action="updated").exists())

@@ -59,8 +59,10 @@ def sync_ldap_users(searcher=None) -> dict[str, list[str]]:
         elif not user.is_ldap:
             conflicts.append(username)
         else:
-            user.display_name = display_name
-            user.email = email
+            if display_name:
+                user.display_name = display_name
+            if email:
+                user.email = email
             user.save(update_fields=["display_name", "email"])
             updated.append(username)
 

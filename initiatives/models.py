@@ -35,7 +35,7 @@ class Priority(models.TextChoices):
 
 
 def attachment_upload_to(instance, filename):
-    safe_name = get_valid_filename(os.path.basename(filename))
+    safe_name = get_valid_filename(os.path.basename(filename.replace("\\", "/")))
     return f"attachments/{datetime.now():%Y/%m}/{uuid.uuid4().hex}_{safe_name}"
 
 
