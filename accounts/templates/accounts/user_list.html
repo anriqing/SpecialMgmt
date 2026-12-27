@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}用户管理 - 专项管理系统{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__main">
+    <nav class="crumb" aria-label="路径">
+      <a href="{% url 'initiative_list' %}">专项列表</a>
+      <span class="sep">/</span>
+      <span>用户管理</span>
+    </nav>
+    <h1 class="page-title">用户管理</h1>
+    <p class="page-sub">查看本地与 LDAP 用户；按用户名从 LDAP 获取并添加用户。</p>
+  </div>
+</div>
+
+{% if ldap_enabled %}
+  <div class="sheet">
+    <div class="sheet-head"><h2 class="sheet-title">从 LDAP 添加用户</h2></div>
+    <p class="sheet-sub mb-2">输入 LDAP 用户名，系统会自动获取 DisplayName、电子邮件地址、姓名、部门并创建（或更新）为 LDAP 用户；若同名本地账号已存在则不会覆盖。</p>
+    <form method="post" action="{% url 'ldap_user_add' %}" class="inline-add-form">
+      {% csrf_token %}
+      <div class="mini-field is-narrow">
+        <label for="ldap_username">LDAP 用户名</label>
+        <input type="text" name="username" id="ldap_username" placeholder="例如 zhangsan" autocomplete="off" required>
+      </div>
+      <button type="submit" class="btn btn--primary">查询 LDAP 并添加</button>
+    </form>
+  </div>
+  <div class="sheet">
+    <div class="sheet-head"><h2 class="sheet-title">批量同步</h2></div>
+    <p class="sheet-sub mb-2">按 config.ini 中的 LDAP_SYNC_USER_FILTER 检索全部用户并同步到本地用户表；同名本地账号会跳过。</p>
+    <form method="post" action="{% url 'ldap_user_sync' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn--outline">同步全部 LDAP 用户</button>
+    </form>
+  </div>
+{% else %}
+  <div class="note-strip">当前未启用 LDAP（config.ini 中 LDAP_ENABLED=false），无法从 LDAP 添加或同步用户；下方仅显示已有用户。</div>
+{% endif %}
+
+<section class="sheet">
+  <div class="sheet-head">
+    <h2 class="sheet-title">用户列表</h2>
+    <span class="muted small">{{ users|length }} 人</span>
+  </div>
+  {% if users %}
+    <div class="table-wrap">
+      <table class="ledger ledger--wide">
+        <thead>
+          <tr>
+            <th>用户名</th>
+            <th>姓名</th>
+            <th>部门</th>
+            <th>DisplayName</th>
+            <th>电子邮件</th>
+            <th>类型</th>
+            <th>管理员</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td class="is-strong">{{ u.username }}</td>
+              <td>{{ u.name|default:"—" }}</td>
+              <td class="is-muted">{{ u.department|default:"—" }}</td>
+              <td>{{ u.display_name|default:"—" }}</td>
+              <td class="is-muted">{{ u.email|default:"—" }}</td>
+              <td>
+                {% if u.is_ldap %}
+                  <span class="tag tag--owner">LDAP</span>
+                {% else %}
+                  <span class="tag">本地</span>
+                {% endif %}
+              </td>
+              <td>{% if u.is_staff %}<span class="tag tag--admin">管理员</span>{% else %}—{% endif %}</td>
+              <td>
+                {% if u.is_active %}
+                  <span class="stamp stamp--done">启用</span>
+                {% else %}
+                  <span class="stamp stamp--cancelled">停用</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty">暂无用户</p>
+  {% endif %}
+</section>
+{% endblock %}

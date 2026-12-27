@@ -5,6 +5,8 @@ def nav(request):
         section = "my_tasks"
     elif path == "/initiatives/new/":
         section = "initiative_create"
+    elif path.startswith("/manage/users/"):
+        section = "users"
     elif path == "/" or path.startswith(("/initiatives/", "/goals/", "/tasks/", "/meetings/", "/attachments/")):
         section = "initiatives"
     else:

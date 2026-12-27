@@ -3,6 +3,7 @@
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now specialmgmt
 # 日志：journalctl -u specialmgmt -f
+# 配置：应用从 WorkingDirectory 下的 config.ini 读取（参见 config.ini.example）
 
 [Unit]
 Description=SpecialMgmt
@@ -11,7 +12,6 @@ After=network.target
 [Service]
 User=specialmgmt
 WorkingDirectory=/opt/specialmgmt
-EnvironmentFile=/opt/specialmgmt/.env
 ExecStart=/opt/specialmgmt/.venv/bin/gunicorn -c deploy/gunicorn.conf.py specialmgmt.wsgi:application
 Restart=on-failure
 

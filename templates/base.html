@@ -20,6 +20,7 @@
         <a class="rail-link{% if nav_section == 'my_tasks' %} is-active{% endif %}" href="/my-tasks/">我的任务</a>
         {% if user.is_staff %}
           <div class="rail-label">管理</div>
+          <a class="rail-link{% if nav_section == 'users' %} is-active{% endif %}" href="/manage/users/">用户管理</a>
           <a class="rail-link{% if nav_section == 'initiative_create' %} is-active{% endif %}" href="/initiatives/new/">新建专项</a>
           <a class="rail-link" href="/admin/">管理后台</a>
         {% endif %}

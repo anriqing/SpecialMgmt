@@ -3,9 +3,11 @@ from django.db import models
 
 
 class User(AbstractUser):
-    display_name = models.CharField(max_length=150, blank=True)
-    is_ldap = models.BooleanField(default=False)
+    display_name = models.CharField("DisplayName", max_length=150, blank=True)
+    name = models.CharField("姓名", max_length=150, blank=True)
+    department = models.CharField("部门", max_length=200, blank=True)
+    is_ldap = models.BooleanField("LDAP 账号", default=False)
 
     @property
     def label(self) -> str:
-        return self.display_name or self.username
+        return self.display_name or self.name or self.username

@@ -1,22 +1,54 @@
 """
 Django settings for specialmgmt project.
+
+配置从项目根目录 config.ini 读取（INI 格式，参见 config.ini.example）；
+文件不存在或某项留空时使用下列默认值。
 """
 
+import configparser
 from pathlib import Path
-
-import environ
 
 from accounts.backends import authentication_backends
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+CONFIG_FILE = BASE_DIR / "config.ini"
 
-env = environ.Env()
-environ.Env.read_env(BASE_DIR / ".env")
+_config = configparser.ConfigParser(interpolation=None)
+_config.read(CONFIG_FILE, encoding="utf-8")
 
-SECRET_KEY = env("SECRET_KEY", default="dev-insecure-secret-key")
-DEBUG = env.bool("DEBUG", default=False)
-ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-SITE_URL = env("SITE_URL", default="http://localhost:8000")
+
+def _cfg(section: str, option: str, default: str = "") -> str:
+    value = _config.get(section, option, fallback=default)
+    return value.strip() if isinstance(value, str) else default
+
+
+def _cfg_bool(section: str, option: str, default: bool = False) -> bool:
+    raw = _cfg(section, option, "true" if default else "false").lower()
+    return raw in ("1", "true", "yes", "on")
+
+
+def _cfg_int(section: str, option: str, default: int = 0) -> int:
+    try:
+        return int(_cfg(section, option, str(default)))
+    except ValueError:
+        return default
+
+
+def _cfg_list(section: str, option: str, default=()) -> list[str]:
+    raw = _cfg(section, option, "")
+    items = [item.strip() for item in raw.split(",") if item.strip()]
+    return items or list(default)
+
+
+def _cfg_path(section: str, option: str, default: str) -> Path:
+    path = Path(_cfg(section, option, default))
+    return path if path.is_absolute() else BASE_DIR / path
+
+
+SECRET_KEY = _cfg("django", "SECRET_KEY", "dev-insecure-secret-key")
+DEBUG = _cfg_bool("django", "DEBUG", False)
+ALLOWED_HOSTS = _cfg_list("django", "ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
+SITE_URL = _cfg("django", "SITE_URL", "http://localhost:8000")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -59,7 +91,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "specialmgmt.wsgi.application"
 
-_sqlite_path = Path(env("SQLITE_PATH", default=str(BASE_DIR / "data/db.sqlite3")))
+_sqlite_path = _cfg_path("django", "SQLITE_PATH", "data/db.sqlite3")
 _sqlite_path.parent.mkdir(parents=True, exist_ok=True)
 
 DATABASES = {
@@ -71,7 +103,7 @@ DATABASES = {
 
 AUTH_USER_MODEL = "accounts.User"
 
-LDAP_ENABLED = env.bool("LDAP_ENABLED", default=False)
+LDAP_ENABLED = _cfg_bool("ldap", "LDAP_ENABLED", False)
 AUTHENTICATION_BACKENDS = authentication_backends(LDAP_ENABLED)
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -102,7 +134,7 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = env.path("MEDIA_ROOT", default=str(BASE_DIR / "media"))
+MEDIA_ROOT = _cfg_path("django", "MEDIA_ROOT", "media")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -110,30 +142,32 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "login"
 
-ATTACHMENT_MAX_MB = env.int("ATTACHMENT_MAX_MB", default=20)
-REMINDER_DAYS_BEFORE = env.int("REMINDER_DAYS_BEFORE", default=3)
+ATTACHMENT_MAX_MB = _cfg_int("django", "ATTACHMENT_MAX_MB", 20)
+REMINDER_DAYS_BEFORE = _cfg_int("django", "REMINDER_DAYS_BEFORE", 3)
 
-EMAIL_ENABLED = env.bool("EMAIL_ENABLED", default=False)
-EMAIL_HOST = env("EMAIL_HOST", default="localhost")
-EMAIL_PORT = env.int("EMAIL_PORT", default=25)
-EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
-EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
-EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
-EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="noreply@localhost")
-EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")
+EMAIL_ENABLED = _cfg_bool("email", "EMAIL_ENABLED", False)
+EMAIL_HOST = _cfg("email", "EMAIL_HOST", "localhost")
+EMAIL_PORT = _cfg_int("email", "EMAIL_PORT", 25)
+EMAIL_HOST_USER = _cfg("email", "EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = _cfg("email", "EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = _cfg_bool("email", "EMAIL_USE_TLS", False)
+EMAIL_USE_SSL = _cfg_bool("email", "EMAIL_USE_SSL", False)
+DEFAULT_FROM_EMAIL = _cfg("email", "DEFAULT_FROM_EMAIL", "noreply@localhost")
+EMAIL_BACKEND = _cfg("email", "EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
 EMAIL_TIMEOUT = 10
 
-LDAP_SERVER_URI = env("LDAP_SERVER_URI", default="")
-LDAP_BIND_DN = env("LDAP_BIND_DN", default="")
-LDAP_BIND_PASSWORD = env("LDAP_BIND_PASSWORD", default="")
-LDAP_USER_SEARCH_BASE = env("LDAP_USER_SEARCH_BASE", default="")
-LDAP_USER_SEARCH_FILTER = env("LDAP_USER_SEARCH_FILTER", default="(sAMAccountName=%(user)s)")
-LDAP_USER_ATTR_DISPLAY_NAME = env("LDAP_USER_ATTR_DISPLAY_NAME", default="displayName")
-LDAP_USER_ATTR_EMAIL = env("LDAP_USER_ATTR_EMAIL", default="mail")
-LDAP_USER_ATTR_USERNAME = env("LDAP_USER_ATTR_USERNAME", default="sAMAccountName")
-LDAP_REQUIRED_GROUP = env("LDAP_REQUIRED_GROUP", default="")
-LDAP_SYNC_USER_FILTER = env("LDAP_SYNC_USER_FILTER", default="(objectClass=person)")
+LDAP_SERVER_URI = _cfg("ldap", "LDAP_SERVER_URI", "")
+LDAP_BIND_DN = _cfg("ldap", "LDAP_BIND_DN", "")
+LDAP_BIND_PASSWORD = _cfg("ldap", "LDAP_BIND_PASSWORD", "")
+LDAP_USER_SEARCH_BASE = _cfg("ldap", "LDAP_USER_SEARCH_BASE", "")
+LDAP_USER_SEARCH_FILTER = _cfg("ldap", "LDAP_USER_SEARCH_FILTER", "(sAMAccountName=%(user)s)")
+LDAP_USER_ATTR_DISPLAY_NAME = _cfg("ldap", "LDAP_USER_ATTR_DISPLAY_NAME", "displayName")
+LDAP_USER_ATTR_EMAIL = _cfg("ldap", "LDAP_USER_ATTR_EMAIL", "mail")
+LDAP_USER_ATTR_NAME = _cfg("ldap", "LDAP_USER_ATTR_NAME", "extensionAttribute1")
+LDAP_USER_ATTR_DEPARTMENT = _cfg("ldap", "LDAP_USER_ATTR_DEPARTMENT", "physicalDeliveryOfficeName")
+LDAP_USER_ATTR_USERNAME = _cfg("ldap", "LDAP_USER_ATTR_USERNAME", "sAMAccountName")
+LDAP_REQUIRED_GROUP = _cfg("ldap", "LDAP_REQUIRED_GROUP", "")
+LDAP_SYNC_USER_FILTER = _cfg("ldap", "LDAP_SYNC_USER_FILTER", "(objectClass=person)")
 
 if LDAP_ENABLED:
     import ldap
@@ -148,6 +182,8 @@ if LDAP_ENABLED:
     AUTH_LDAP_USER_ATTR_MAP = {
         "display_name": LDAP_USER_ATTR_DISPLAY_NAME,
         "email": LDAP_USER_ATTR_EMAIL,
+        "name": LDAP_USER_ATTR_NAME,
+        "department": LDAP_USER_ATTR_DEPARTMENT,
     }
     AUTH_LDAP_ALWAYS_UPDATE_USER = True
     AUTH_LDAP_GLOBAL_OPTIONS = {ldap.OPT_REFERRALS: 0}
