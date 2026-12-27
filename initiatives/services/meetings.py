@@ -1,0 +1,250 @@
+from datetime import date, datetime
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+
+from initiatives.models import Meeting, TaskKind
+from initiatives.services.history import human_diff, log_activity
+from initiatives.services.permissions import can_edit_initiative
+from initiatives.services.tasks import create_task, update_task
+
+User = get_user_model()
+
+_MEETING_FIELD_LABELS = {
+    "title": "主题",
+    "held_at": "会议时间",
+    "location": "地点",
+    "host": "主持人",
+    "attendees": "参会人",
+    "other_attendees": "其他参会人",
+    "content": "纪要正文",
+    "conclusions": "会议结论",
+}
+
+
+def _text(value, message: str) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValidationError(message)
+    return value
+
+
+def _validate_fields(fields) -> dict:
+    if not isinstance(fields, dict):
+        raise ValidationError("会议信息无效")
+    title = fields.get("title")
+    if not isinstance(title, str) or not title.strip():
+        raise ValidationError("会议主题不能为空")
+    held_at = fields.get("held_at")
+    if not isinstance(held_at, datetime):
+        raise ValidationError("会议时间无效")
+    conclusions = fields.get("conclusions")
+    if not isinstance(conclusions, str) or not conclusions.strip():
+        raise ValidationError("会议结论不能为空")
+    host = fields.get("host")
+    if host is not None and not isinstance(host, User):
+        raise ValidationError("主持人无效")
+    raw_attendees = fields.get("attendees", ())
+    if raw_attendees is None:
+        raw_attendees = ()
+    if isinstance(raw_attendees, str):
+        raise ValidationError("参会人无效")
+    try:
+        raw_attendees = list(raw_attendees)
+    except TypeError:
+        raise ValidationError("参会人无效")
+    attendees = []
+    seen = set()
+    for user in raw_attendees:
+        if not isinstance(user, User):
+            raise ValidationError("参会人无效")
+        if user.pk in seen:
+            continue
+        seen.add(user.pk)
+        attendees.append(user)
+    return {
+        "title": title.strip(),
+        "held_at": held_at,
+        "location": _text(fields.get("location"), "会议地点无效"),
+        "host": host,
+        "attendees": attendees,
+        "other_attendees": _text(fields.get("other_attendees"), "其他参会人无效"),
+        "content": _text(fields.get("content"), "纪要正文无效"),
+        "conclusions": conclusions,
+    }
+
+
+def _validate_leftovers(*, meeting, leftovers):
+    existing = {}
+    if meeting is not None:
+        existing = {
+            task.pk: task
+            for task in meeting.leftover_tasks.filter(kind=TaskKind.LEFTOVER).select_related("assignee")
+        }
+    rows = list(leftovers or [])
+    seen_ids = set()
+    assignee_ids = set()
+    normalized = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValidationError("遗留事项数据无效")
+        title = row.get("title")
+        if not isinstance(title, str) or not title.strip():
+            raise ValidationError("遗留事项标题不能为空")
+        description = _text(row.get("description", ""), "遗留事项描述无效")
+        row_id = row.get("id")
+        if row_id is not None:
+            if isinstance(row_id, bool) or not isinstance(row_id, int):
+                raise ValidationError("遗留事项标识无效")
+            if meeting is None or row_id not in existing:
+                raise ValidationError("遗留事项不属于该会议")
+            if row_id in seen_ids:
+                raise ValidationError("遗留事项重复")
+            seen_ids.add(row_id)
+        assignee_id = row.get("assignee_id")
+        if assignee_id is not None:
+            if isinstance(assignee_id, bool) or not isinstance(assignee_id, int):
+                raise ValidationError("负责人无效")
+            assignee_ids.add(assignee_id)
+        due_date = row.get("due_date")
+        if due_date is not None and not isinstance(due_date, date):
+            raise ValidationError("截止日期无效")
+        normalized.append(
+            {
+                "id": row_id,
+                "title": title.strip(),
+                "description": description,
+                "assignee_id": assignee_id,
+                "due_date": due_date,
+            }
+        )
+
+    users = {}
+    if assignee_ids:
+        users = {user.pk: user for user in User.objects.filter(pk__in=assignee_ids, is_active=True)}
+        if len(users) != len(assignee_ids):
+            raise ValidationError("负责人不存在或已停用")
+    for row in normalized:
+        row["assignee"] = users.get(row.pop("assignee_id"))
+    return normalized, existing
+
+
+def _attendees_text(users) -> str:
+    return "、".join(sorted(user.label for user in users))
+
+
+def _meeting_snapshot(*, title, held_at, location, host, attendees, other_attendees, content, conclusions) -> dict:
+    return {
+        "title": title,
+        "held_at": held_at,
+        "location": location,
+        "host": host.label if host is not None else None,
+        "attendees": _attendees_text(attendees),
+        "other_attendees": other_attendees,
+        "content": content,
+        "conclusions": conclusions,
+    }
+
+
+def save_meeting(*, actor, initiative, meeting: Meeting | None = None, fields: dict, leftovers: list[dict] | None = None) -> Meeting:
+    if not can_edit_initiative(actor, initiative):
+        raise PermissionDenied("无权保存会议纪要")
+    data = _validate_fields(fields)
+
+    with transaction.atomic():
+        if meeting is not None and (not isinstance(meeting, Meeting) or meeting.initiative_id != initiative.id):
+            raise ValidationError("会议不属于该专项")
+        rows, existing = _validate_leftovers(meeting=meeting, leftovers=leftovers)
+
+        if meeting is None:
+            meeting = Meeting.objects.create(
+                initiative=initiative,
+                title=data["title"],
+                held_at=data["held_at"],
+                location=data["location"],
+                host=data["host"],
+                other_attendees=data["other_attendees"],
+                content=data["content"],
+                conclusions=data["conclusions"],
+                created_by=actor,
+            )
+            meeting.attendees.set(data["attendees"])
+            log_activity(
+                initiative=initiative,
+                actor=actor,
+                entity=meeting,
+                action="meeting_created",
+                summary=f"创建会议「{meeting.title}」",
+            )
+        else:
+            old = _meeting_snapshot(
+                title=meeting.title,
+                held_at=meeting.held_at,
+                location=meeting.location,
+                host=meeting.host,
+                attendees=list(meeting.attendees.all()),
+                other_attendees=meeting.other_attendees,
+                content=meeting.content,
+                conclusions=meeting.conclusions,
+            )
+            new = _meeting_snapshot(
+                title=data["title"],
+                held_at=data["held_at"],
+                location=data["location"],
+                host=data["host"],
+                attendees=data["attendees"],
+                other_attendees=data["other_attendees"],
+                content=data["content"],
+                conclusions=data["conclusions"],
+            )
+            changes = human_diff(old, new, _MEETING_FIELD_LABELS)
+            if changes:
+                meeting.title = data["title"]
+                meeting.held_at = data["held_at"]
+                meeting.location = data["location"]
+                meeting.host = data["host"]
+                meeting.other_attendees = data["other_attendees"]
+                meeting.content = data["content"]
+                meeting.conclusions = data["conclusions"]
+                meeting.updated_by = actor
+                meeting.save()
+                meeting.attendees.set(data["attendees"])
+                log_activity(
+                    initiative=initiative,
+                    actor=actor,
+                    entity=meeting,
+                    action="meeting_updated",
+                    summary=f"更新会议「{meeting.title}」",
+                    changes=changes,
+                )
+
+        for row in rows:
+            if row["id"] is None:
+                create_task(
+                    initiative=initiative,
+                    actor=actor,
+                    kind=TaskKind.LEFTOVER,
+                    title=row["title"],
+                    description=row["description"],
+                    meeting=meeting,
+                    assignee=row["assignee"],
+                    due_date=row["due_date"],
+                )
+                continue
+            task = existing[row["id"]]
+            updates = {}
+            if task.title != row["title"]:
+                updates["title"] = row["title"]
+            if task.description != row["description"]:
+                updates["description"] = row["description"]
+            new_assignee_id = row["assignee"].pk if row["assignee"] is not None else None
+            if task.assignee_id != new_assignee_id:
+                updates["assignee"] = row["assignee"]
+            if task.due_date != row["due_date"]:
+                updates["due_date"] = row["due_date"]
+            if updates:
+                update_task(task=task, actor=actor, **updates)
+
+    return meeting
