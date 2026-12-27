@@ -40,10 +40,70 @@
   <div class="note-strip">当前未启用 LDAP（config.ini 中 LDAP_ENABLED=false），无法从 LDAP 添加或同步用户；下方仅显示已有用户。</div>
 {% endif %}
 
+<nav class="quick-stats" aria-label="用户快捷筛选">
+  <a class="quick-stat{% if not filters.q and not filters.type and not filters.status and not filters.role %} is-active{% endif %}" href="{% url 'user_list' %}">
+    <span>全部用户</span><b>{{ stats.total }}</b>
+  </a>
+  <a class="quick-stat{% if filters.type == 'local' %} is-active{% endif %}" href="{% url 'user_list' %}?type=local">
+    <span>本地账号</span><b>{{ stats.local }}</b>
+  </a>
+  <a class="quick-stat{% if filters.type == 'ldap' %} is-active{% endif %}" href="{% url 'user_list' %}?type=ldap">
+    <span>LDAP 账号</span><b>{{ stats.ldap }}</b>
+  </a>
+  <a class="quick-stat{% if filters.status == 'active' %} is-active{% endif %}" href="{% url 'user_list' %}?status=active">
+    <span>启用</span><b>{{ stats.active }}</b>
+  </a>
+  <a class="quick-stat{% if filters.status == 'inactive' %} is-active{% endif %}" href="{% url 'user_list' %}?status=inactive">
+    <span>停用</span><b>{{ stats.inactive }}</b>
+  </a>
+  <a class="quick-stat{% if filters.role == 'admin' %} is-active{% endif %}" href="{% url 'user_list' %}?role=admin">
+    <span>管理员</span><b>{{ stats.admin }}</b>
+  </a>
+</nav>
+
+<section class="sheet filter-bar">
+  <form method="get" action="{% url 'user_list' %}" class="filter-grid" data-auto-filter>
+    <div class="mini-field">
+      <label for="user_filter_q">关键字</label>
+      <input type="text" name="q" id="user_filter_q" value="{{ filters.q }}" placeholder="用户名、姓名、部门、邮箱">
+    </div>
+    <div class="mini-field">
+      <label for="user_filter_type">类型</label>
+      <select name="type" id="user_filter_type">
+        <option value="" {% if not filters.type %}selected{% endif %}>全部</option>
+        <option value="local" {% if filters.type == "local" %}selected{% endif %}>本地</option>
+        <option value="ldap" {% if filters.type == "ldap" %}selected{% endif %}>LDAP</option>
+      </select>
+    </div>
+    <div class="mini-field">
+      <label for="user_filter_status">状态</label>
+      <select name="status" id="user_filter_status">
+        <option value="" {% if not filters.status %}selected{% endif %}>全部</option>
+        <option value="active" {% if filters.status == "active" %}selected{% endif %}>启用</option>
+        <option value="inactive" {% if filters.status == "inactive" %}selected{% endif %}>停用</option>
+      </select>
+    </div>
+    <div class="mini-field">
+      <label for="user_filter_role">管理员</label>
+      <select name="role" id="user_filter_role">
+        <option value="" {% if not filters.role %}selected{% endif %}>全部</option>
+        <option value="admin" {% if filters.role == "admin" %}selected{% endif %}>管理员</option>
+        <option value="normal" {% if filters.role == "normal" %}selected{% endif %}>非管理员</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <span class="filter-live-hint">更改条件后自动筛选</span>
+      <span class="filter-result-count">共 {{ users|length }} 人</span>
+      <noscript><button type="submit" class="btn btn--primary btn--sm">筛选</button></noscript>
+      <a class="btn btn--ghost btn--sm" href="{% url 'user_list' %}">重置</a>
+    </div>
+  </form>
+</section>
+
 <section class="sheet">
   <div class="sheet-head">
     <h2 class="sheet-title">用户列表</h2>
-    <span class="muted small">{{ users|length }} 人</span>
+    <span class="muted small">{% if has_filter %}筛选结果 {{ users|length }} / 共 {{ stats.total }} 人{% else %}{{ stats.total }} 人{% endif %}</span>
   </div>
   {% if users %}
     <div class="table-wrap">
@@ -89,7 +149,7 @@
       </table>
     </div>
   {% else %}
-    <p class="empty">暂无用户</p>
+    <p class="empty">{% if has_filter %}暂无符合条件的用户，可调整筛选条件或<a class="sheet-link" href="{% url 'user_list' %}">重置筛选</a>。{% else %}暂无用户{% endif %}</p>
   {% endif %}
 </section>
 {% endblock %}

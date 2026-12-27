@@ -88,7 +88,7 @@
           <div class="goal-row">
             <div class="goal-row-head">
               <a class="goal-name" href="/initiatives/{{ initiative.pk }}/goals/">{{ item.goal.title }}</a>
-              <span class="goal-pct">{% if item.progress is None %}—{% else %}{{ item.progress }}%{% endif %}</span>
+              <a class="goal-pct" href="{% url 'task_list' initiative.pk %}?goal={{ item.goal.pk }}" title="查看该目标下的任务" aria-label="查看目标「{{ item.goal.title }}」下的任务，当前进度 {% if item.progress is None %}暂无{% else %}{{ item.progress }}%{% endif %}">{% if item.progress is None %}—{% else %}{{ item.progress }}%{% endif %}</a>
             </div>
             {% if item.goal.description %}<p class="goal-desc">{{ item.goal.description }}</p>{% endif %}
             <div class="meter{% if item.progress is None %} meter--muted{% endif %}">
@@ -174,8 +174,13 @@
 
   <div>
     <section class="sheet">
-      <div class="sheet-head"><h2 class="sheet-title">任务统计</h2></div>
-      <div class="stat-hero"><b>{{ stats.total }}</b><span>项任务</span></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title">任务统计</h2>
+        <a class="sheet-link" href="{% url 'task_list' initiative.pk %}">查看全部任务</a>
+      </div>
+      <a class="stat-hero stat-link stat-hero-link" href="{% url 'task_list' initiative.pk %}" aria-label="查看全部 {{ stats.total }} 项任务">
+        <b>{{ stats.total }}</b><span>项任务</span>
+      </a>
       {% if stats.total %}
         <div class="stat-bar" role="img" aria-label="任务状态分布：未开始 {{ stats.not_started }} 项，进行中 {{ stats.in_progress }} 项，已完成 {{ stats.done }} 项，已取消 {{ stats.cancelled }} 项">
           {% if stats.not_started %}<i class="seg--not" style="flex: {{ stats.not_started }} 1 0;"></i>{% endif %}
@@ -184,12 +189,24 @@
           {% if stats.cancelled %}<i class="seg--cancelled" style="flex: {{ stats.cancelled }} 1 0;"></i>{% endif %}
         </div>
       {% endif %}
-      <div class="stat-row"><span class="label"><i class="dot" aria-hidden="true"></i>未开始</span><span class="v">{{ stats.not_started }}</span></div>
-      <div class="stat-row"><span class="label"><i class="dot dot--progress" aria-hidden="true"></i>进行中</span><span class="v">{{ stats.in_progress }}</span></div>
-      <div class="stat-row"><span class="label"><i class="dot dot--done" aria-hidden="true"></i>已完成</span><span class="v">{{ stats.done }}</span></div>
-      <div class="stat-row{% if not stats.cancelled %} stat-row--zero{% endif %}"><span class="label"><i class="dot dot--cancelled" aria-hidden="true"></i>已取消</span><span class="v">{{ stats.cancelled }}</span></div>
-      <div class="stat-row{% if stats.overdue %} stat-row--alert{% endif %}"><span class="label"><i class="dot dot--danger" aria-hidden="true"></i>已逾期</span><span class="v">{{ stats.overdue }}</span></div>
-      <div class="stat-row"><span class="label"><i class="dot dot--warning" aria-hidden="true"></i>即将到期</span><span class="v">{{ stats.upcoming }}</span></div>
+      <a class="stat-row stat-link" href="{% url 'task_list' initiative.pk %}?status=not_started" aria-label="查看未开始任务 {{ stats.not_started }} 项">
+        <span class="label"><i class="dot" aria-hidden="true"></i>未开始</span><span class="v">{{ stats.not_started }}</span>
+      </a>
+      <a class="stat-row stat-link" href="{% url 'task_list' initiative.pk %}?status=in_progress" aria-label="查看进行中任务 {{ stats.in_progress }} 项">
+        <span class="label"><i class="dot dot--progress" aria-hidden="true"></i>进行中</span><span class="v">{{ stats.in_progress }}</span>
+      </a>
+      <a class="stat-row stat-link" href="{% url 'task_list' initiative.pk %}?status=done" aria-label="查看已完成任务 {{ stats.done }} 项">
+        <span class="label"><i class="dot dot--done" aria-hidden="true"></i>已完成</span><span class="v">{{ stats.done }}</span>
+      </a>
+      <a class="stat-row stat-link{% if not stats.cancelled %} stat-row--zero{% endif %}" href="{% url 'task_list' initiative.pk %}?status=cancelled" aria-label="查看已取消任务 {{ stats.cancelled }} 项">
+        <span class="label"><i class="dot dot--cancelled" aria-hidden="true"></i>已取消</span><span class="v">{{ stats.cancelled }}</span>
+      </a>
+      <a class="stat-row stat-link{% if stats.overdue %} stat-row--alert{% endif %}" href="{% url 'task_list' initiative.pk %}?overdue=1" aria-label="查看已逾期任务 {{ stats.overdue }} 项">
+        <span class="label"><i class="dot dot--danger" aria-hidden="true"></i>已逾期</span><span class="v">{{ stats.overdue }}</span>
+      </a>
+      <a class="stat-row stat-link" href="{% url 'task_list' initiative.pk %}?upcoming=1" aria-label="查看即将到期任务 {{ stats.upcoming }} 项">
+        <span class="label"><i class="dot dot--warning" aria-hidden="true"></i>即将到期</span><span class="v">{{ stats.upcoming }}</span>
+      </a>
     </section>
 
     <section class="sheet">

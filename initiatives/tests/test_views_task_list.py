@@ -36,10 +36,50 @@ class TaskListViewTests(TestCase):
         self.assertEqual(self._titles(self.client.get(base + f"?assignee={self.b.pk}")), ["计划任务关键字"])
         self.assertEqual(self._titles(self.client.get(base + "?overdue=1")), ["逾期子目标"])
         self.assertEqual(self._titles(self.client.get(base + "?q=关键字")), ["计划任务关键字"])
-        self.assertEqual(len(self._titles(self.client.get(base + "?kind=bogus&status=bogus&assignee=abc"))), 3)
+        self.assertEqual(self._titles(self.client.get(base + f"?goal={self.goal.pk}")), ["逾期子目标"])
+        self.assertEqual(
+            set(self._titles(self.client.get(base + "?goal=none"))),
+            {"计划任务关键字", "已取消任务"},
+        )
+        self.assertEqual(len(self._titles(self.client.get(base + "?kind=bogus&status=bogus&assignee=abc&goal=bogus"))), 3)
+        resp = self.client.get(base)
+        self.assertContains(resp, "data-auto-filter")
+        self.assertContains(resp, "更改条件后自动筛选")
 
     def test_anonymous_redirected(self):
         self.assertEqual(self.client.get(f"/initiatives/{self.init.pk}/tasks/").status_code, 302)
+
+    def test_upcoming_filter_returns_only_active_tasks_in_reminder_window(self):
+        today = timezone.localdate()
+        Task.objects.create(
+            initiative=self.init,
+            kind=TaskKind.OTHER,
+            title="临期任务",
+            status=TaskStatus.IN_PROGRESS,
+            due_date=today + timedelta(days=1),
+            created_by=self.owner,
+        )
+        Task.objects.create(
+            initiative=self.init,
+            kind=TaskKind.OTHER,
+            title="已完成但日期在窗口内",
+            status=TaskStatus.DONE,
+            due_date=today,
+            created_by=self.owner,
+        )
+        Task.objects.create(
+            initiative=self.init,
+            kind=TaskKind.OTHER,
+            title="较晚任务",
+            status=TaskStatus.NOT_STARTED,
+            due_date=today + timedelta(days=10),
+            created_by=self.owner,
+        )
+        self.client.force_login(self.a)
+        resp = self.client.get(f"/initiatives/{self.init.pk}/tasks/?upcoming=1")
+        self.assertEqual(self._titles(resp), ["临期任务"])
+        self.assertContains(resp, 'id="filter_upcoming"')
+        self.assertContains(resp, "checked")
 
     def test_export_respects_filters_and_is_xlsx(self):
         self.client.force_login(self.a)

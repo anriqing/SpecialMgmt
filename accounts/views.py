@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -21,12 +22,61 @@ def _require_staff(request):
 @login_required
 def user_list(request):
     _require_staff(request)
-    users = User.objects.all().order_by("display_name", "username")
-    return render(
-        request,
-        "accounts/user_list.html",
-        {"users": users, "ldap_enabled": settings.LDAP_ENABLED},
-    )
+    base = User.objects.all()
+    stats = {
+        "total": base.count(),
+        "local": base.filter(is_ldap=False).count(),
+        "ldap": base.filter(is_ldap=True).count(),
+        "active": base.filter(is_active=True).count(),
+        "inactive": base.filter(is_active=False).count(),
+        "admin": base.filter(is_staff=True).count(),
+    }
+    q = (request.GET.get("q") or "").strip()
+    account_type = (request.GET.get("type") or "").strip()
+    if account_type not in ("local", "ldap"):
+        account_type = ""
+    status = (request.GET.get("status") or "").strip()
+    if status not in ("active", "inactive"):
+        status = ""
+    role = (request.GET.get("role") or "").strip()
+    if role not in ("admin", "normal"):
+        role = ""
+
+    users = base
+    if q:
+        users = users.filter(
+            Q(username__icontains=q)
+            | Q(name__icontains=q)
+            | Q(display_name__icontains=q)
+            | Q(department__icontains=q)
+            | Q(email__icontains=q)
+        )
+    if account_type == "local":
+        users = users.filter(is_ldap=False)
+    elif account_type == "ldap":
+        users = users.filter(is_ldap=True)
+    if status == "active":
+        users = users.filter(is_active=True)
+    elif status == "inactive":
+        users = users.filter(is_active=False)
+    if role == "admin":
+        users = users.filter(is_staff=True)
+    elif role == "normal":
+        users = users.filter(is_staff=False)
+
+    context = {
+        "users": users.order_by("display_name", "username"),
+        "ldap_enabled": settings.LDAP_ENABLED,
+        "stats": stats,
+        "filters": {
+            "q": q,
+            "type": account_type,
+            "status": status,
+            "role": role,
+        },
+        "has_filter": bool(q or account_type or status or role),
+    }
+    return render(request, "accounts/user_list.html", context)
 
 
 @login_required

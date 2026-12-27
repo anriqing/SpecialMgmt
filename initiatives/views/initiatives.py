@@ -33,7 +33,7 @@ def initiative_list(request):
     is_admin = is_system_admin(user)
     roles = dict(user.memberships.values_list("initiative_id", "role"))
     initiatives = Initiative.objects.prefetch_related("goals").order_by("is_archived", "-created_at")
-    cards = [
+    all_cards = [
         {
             "initiative": initiative,
             "progress": initiative_progress(initiative),
@@ -42,7 +42,42 @@ def initiative_list(request):
         }
         for initiative in initiatives
     ]
-    return render(request, "initiatives/initiative_list.html", {"cards": cards})
+    stats = {
+        "total": len(all_cards),
+        "active": sum(1 for card in all_cards if not card["initiative"].is_archived),
+        "archived": sum(1 for card in all_cards if card["initiative"].is_archived),
+    }
+    q = (request.GET.get("q") or "").strip()
+    state = (request.GET.get("state") or "").strip()
+    if state not in ("active", "archived"):
+        state = ""
+    role = (request.GET.get("role") or "").strip()
+    if role not in (Role.OWNER, Role.MEMBER):
+        role = ""
+
+    cards = all_cards
+    if q:
+        keyword = q.casefold()
+        cards = [
+            card
+            for card in cards
+            if keyword in card["initiative"].name.casefold()
+            or keyword in (card["initiative"].background or "").casefold()
+        ]
+    if state == "active":
+        cards = [card for card in cards if not card["initiative"].is_archived]
+    elif state == "archived":
+        cards = [card for card in cards if card["initiative"].is_archived]
+    if role:
+        cards = [card for card in cards if card["role"] == role]
+
+    context = {
+        "cards": cards,
+        "stats": stats,
+        "filters": {"q": q, "state": state, "role": role},
+        "has_filter": bool(q or state or role),
+    }
+    return render(request, "initiatives/initiative_list.html", context)
 
 
 @login_required

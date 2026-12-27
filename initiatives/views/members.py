@@ -2,11 +2,12 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from initiatives.forms import MemberAddForm
-from initiatives.models import Initiative
+from initiatives.models import Initiative, Role
 from initiatives.services.members import add_member, remove_member
 from initiatives.services.permissions import can_edit_initiative
 
@@ -16,14 +17,36 @@ User = get_user_model()
 @login_required
 def member_list(request, pk):
     initiative = get_object_or_404(Initiative, pk=pk)
-    members = initiative.memberships.select_related("user").order_by(
-        "role", "user__display_name"
-    )
+    base = initiative.memberships.select_related("user")
+    stats = {
+        "total": base.count(),
+        "owner": base.filter(role=Role.OWNER).count(),
+        "member": base.filter(role=Role.MEMBER).count(),
+    }
+    q = (request.GET.get("q") or "").strip()
+    role = (request.GET.get("role") or "").strip()
+    if role not in (Role.OWNER, Role.MEMBER):
+        role = ""
+
+    members = base
+    if q:
+        members = members.filter(
+            Q(user__name__icontains=q)
+            | Q(user__display_name__icontains=q)
+            | Q(user__username__icontains=q)
+            | Q(user__department__icontains=q)
+        )
+    if role:
+        members = members.filter(role=role)
+
     context = {
         "initiative": initiative,
-        "members": members,
+        "members": members.order_by("role", "user__display_name"),
         "form": MemberAddForm(),
         "can_manage": can_edit_initiative(request.user, initiative),
+        "stats": stats,
+        "filters": {"q": q, "role": role},
+        "has_filter": bool(q or role),
     }
     return render(request, "initiatives/members.html", context)
 

@@ -62,3 +62,23 @@ class MyTasksViewTests(TestCase):
         resp = self.client.post(f"/tasks/{self.t_other.pk}/progress/",
                                 {"status": "in_progress", "progress": 20, "note": "开始", "next": "my"})
         self.assertRedirects(resp, "/my-tasks/")
+
+    def test_quick_group_filter_and_keyword_filter(self):
+        self.client.force_login(self.me)
+        resp = self.client.get("/my-tasks/?group=done")
+        self.assertEqual(self._titles(resp.context["done"]), ["完成项"])
+        self.assertEqual(resp.context["overdue"], [])
+        self.assertContains(resp, "完成项")
+        self.assertNotContains(resp, "逾期项")
+
+        resp = self.client.get("/my-tasks/?group=overdue")
+        self.assertEqual(self._titles(resp.context["overdue"]), ["逾期项"])
+        self.assertEqual(resp.context["done"], [])
+        self.assertNotContains(resp, "完成项")
+
+        resp = self.client.get("/my-tasks/?q=普通")
+        self.assertEqual(self._titles(resp.context["other"]), ["普通项"])
+        self.assertEqual(resp.context["overdue"], [])
+        self.assertEqual(resp.context["stats"]["total"], 1)
+        self.assertContains(resp, "data-auto-filter")
+        self.assertContains(resp, "更改条件后自动筛选")

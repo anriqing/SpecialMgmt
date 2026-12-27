@@ -51,7 +51,7 @@
           {% endif %}
         </div>
         <div class="goal-side">
-          <span class="goal-count">{{ item.subgoal_count }} 个子目标</span>
+          <a class="goal-count" href="{% url 'task_list' initiative.pk %}?goal={{ item.goal.pk }}" title="查看该目标下的任务">{{ item.subgoal_count }} 个子目标</a>
           <span class="goal-pct">{% if item.progress is None %}—{% else %}{{ item.progress }}%{% endif %}</span>
           {% if can_edit %}
             <a class="btn btn--outline btn--sm" href="{% url 'goal_edit' item.goal.pk %}">编辑目标</a>
@@ -79,7 +79,7 @@
             <tbody>
               {% for task in item.subgoals %}
                 <tr>
-                  <td><a href="/tasks/{{ task.pk }}/">{{ task.title }}</a></td>
+                  <td><a href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a></td>
                   <td class="is-muted">{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</td>
                   <td><span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span></td>
                   <td>

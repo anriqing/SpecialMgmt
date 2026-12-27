@@ -1,3 +1,6 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
@@ -78,10 +81,27 @@ def _filtered_tasks(initiative, params):
         if assignee_id is not None:
             queryset = queryset.filter(assignee_id=assignee_id)
 
+    goal_raw = _param(params, "goal")
+    if goal_raw == "none":
+        queryset = queryset.filter(goal__isnull=True)
+    elif goal_raw:
+        try:
+            goal_id = int(goal_raw)
+        except ValueError:
+            goal_id = None
+        if goal_id is not None:
+            queryset = queryset.filter(goal_id=goal_id)
+
+    today = timezone.localdate()
     if _param(params, "overdue") == "1":
-        queryset = queryset.filter(due_date__lt=timezone.localdate()).exclude(
+        queryset = queryset.filter(due_date__lt=today).exclude(
             status__in=[TaskStatus.DONE, TaskStatus.CANCELLED]
         )
+    if _param(params, "upcoming") == "1":
+        queryset = queryset.filter(
+            due_date__gte=today,
+            due_date__lte=today + timedelta(days=settings.REMINDER_DAYS_BEFORE),
+        ).exclude(status__in=[TaskStatus.DONE, TaskStatus.CANCELLED])
 
     q = _param(params, "q")
     if q:
@@ -107,6 +127,7 @@ def task_list(request, pk):
         "tasks": page_obj.object_list,
         "filters": filters,
         "assignee_options": active_user_queryset(),
+        "goal_options": initiative.goals.all(),
         "can_edit": can_edit_initiative(request.user, initiative),
     }
     return render(request, "initiatives/task_list.html", context)
@@ -307,35 +328,72 @@ def task_progress(request, pk):
 
 @login_required
 def my_tasks(request):
-    show_all = request.GET.get("show") == "all"
+    group = (request.GET.get("group") or "").strip()
+    if group not in ("overdue", "upcoming", "other", "done"):
+        group = ""
+    q = (request.GET.get("q") or "").strip()
+    show_all = request.GET.get("show") == "all" or group == "done"
+
     queryset = (
         Task.objects.filter(assignee=request.user, initiative__is_archived=False)
         .exclude(status=TaskStatus.CANCELLED)
         .select_related("initiative", "goal", "meeting", "assignee")
     )
-    if not show_all:
-        queryset = queryset.exclude(status=TaskStatus.DONE)
+    if q:
+        queryset = queryset.filter(
+            Q(title__icontains=q) | Q(description__icontains=q) | Q(initiative__name__icontains=q)
+        )
     tasks = list(queryset.order_by(F("due_date").asc(nulls_last=True), "-created_at"))
-    overdue = [t for t in tasks if t.is_overdue]
-    upcoming = [t for t in tasks if not t.is_overdue and t.is_upcoming]
-    done = [t for t in tasks if t.status == TaskStatus.DONE]
-    other = [
+    overdue_all = [t for t in tasks if t.is_overdue]
+    upcoming_all = [t for t in tasks if not t.is_overdue and t.is_upcoming]
+    done_all = [t for t in tasks if t.status == TaskStatus.DONE]
+    other_all = [
         t
         for t in tasks
         if t.status not in (TaskStatus.DONE, TaskStatus.CANCELLED)
         and not t.is_overdue
         and not t.is_upcoming
     ]
+    stats = {
+        "pending": len(overdue_all) + len(upcoming_all) + len(other_all),
+        "overdue": len(overdue_all),
+        "upcoming": len(upcoming_all),
+        "other": len(other_all),
+        "done": len(done_all),
+        "total": len(tasks),
+    }
+
+    if group:
+        overdue = overdue_all if group == "overdue" else []
+        upcoming = upcoming_all if group == "upcoming" else []
+        other = other_all if group == "other" else []
+        done = done_all if group == "done" else []
+    else:
+        overdue = overdue_all
+        upcoming = upcoming_all
+        other = other_all
+        done = done_all if show_all else []
+
     for task in tasks:
         task.progress_form = TaskProgressForm(
             initial={"status": task.status, "progress": task.progress},
             auto_id=f"task_{task.pk}_%s",
         )
+    if group:
+        visible_count = len(overdue) + len(upcoming) + len(other) + len(done)
+    elif show_all:
+        visible_count = stats["total"]
+    else:
+        visible_count = stats["pending"]
     context = {
         "overdue": overdue,
         "upcoming": upcoming,
         "other": other,
         "done": done,
         "show_all": show_all,
+        "stats": stats,
+        "visible_count": visible_count,
+        "filters": {"q": q, "group": group},
+        "has_filter": bool(q or group),
     }
     return render(request, "initiatives/my_tasks.html", context)

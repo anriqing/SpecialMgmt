@@ -13,12 +13,47 @@
       <span>成员管理</span>
     </nav>
     <h1 class="page-title">成员管理</h1>
-    <p class="page-sub">管理该专项的 Owner 与成员</p>
+    <p class="page-sub">管理该专项的 Owner 与成员；输入或切换条件后自动筛选</p>
   </div>
   <div class="page-actions">
     <a class="btn btn--outline" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
   </div>
 </div>
+
+<nav class="quick-stats" aria-label="成员快捷筛选">
+  <a class="quick-stat{% if not filters.q and not filters.role %} is-active{% endif %}" href="{% url 'member_list' initiative.pk %}">
+    <span>全部成员</span><b>{{ stats.total }}</b>
+  </a>
+  <a class="quick-stat{% if filters.role == 'owner' %} is-active{% endif %}" href="{% url 'member_list' initiative.pk %}?role=owner">
+    <span>Owner</span><b>{{ stats.owner }}</b>
+  </a>
+  <a class="quick-stat{% if filters.role == 'member' %} is-active{% endif %}" href="{% url 'member_list' initiative.pk %}?role=member">
+    <span>Member</span><b>{{ stats.member }}</b>
+  </a>
+</nav>
+
+<section class="sheet filter-bar">
+  <form method="get" action="{% url 'member_list' initiative.pk %}" class="filter-grid" data-auto-filter>
+    <div class="mini-field">
+      <label for="member_filter_q">关键字</label>
+      <input type="text" name="q" id="member_filter_q" value="{{ filters.q }}" placeholder="姓名、用户名或部门">
+    </div>
+    <div class="mini-field">
+      <label for="member_filter_role">角色</label>
+      <select name="role" id="member_filter_role">
+        <option value="" {% if not filters.role %}selected{% endif %}>全部</option>
+        <option value="owner" {% if filters.role == "owner" %}selected{% endif %}>Owner</option>
+        <option value="member" {% if filters.role == "member" %}selected{% endif %}>Member</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <span class="filter-live-hint">更改条件后自动筛选</span>
+      <span class="filter-result-count">共 {{ members|length }} 人</span>
+      <noscript><button type="submit" class="btn btn--primary btn--sm">筛选</button></noscript>
+      <a class="btn btn--ghost btn--sm" href="{% url 'member_list' initiative.pk %}">重置</a>
+    </div>
+  </form>
+</section>
 
 {% if can_manage %}
   <div class="sheet">
@@ -38,7 +73,7 @@
 <div class="sheet">
   <div class="sheet-head">
     <h2 class="sheet-title">成员列表</h2>
-    <span class="muted small">{{ members|length }} 人</span>
+    <span class="muted small">{% if has_filter %}筛选结果 {{ members|length }} / 共 {{ stats.total }} 人{% else %}{{ stats.total }} 人{% endif %}</span>
   </div>
   {% if members %}
     <div class="table-wrap">
@@ -79,7 +114,7 @@
       </table>
     </div>
   {% else %}
-    <p class="empty">暂无成员</p>
+    <p class="empty">{% if has_filter %}暂无符合条件的成员，可调整筛选条件或<a class="sheet-link" href="{% url 'member_list' initiative.pk %}">重置筛选</a>。{% else %}暂无成员{% endif %}</p>
   {% endif %}
 </div>
 {% endblock %}

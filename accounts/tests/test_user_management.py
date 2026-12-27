@@ -42,6 +42,31 @@ class UserManagementAccessTests(TestCase):
         for text in ("用户管理", "姓名", "部门", "DisplayName", "电子邮件", "zhangsan", "张三", "研发部", "Zhang San"):
             self.assertContains(resp, text)
 
+    def test_user_list_auto_filters_by_keyword_type_status_and_role(self):
+        User.objects.create_user(
+            username="zhangsan", display_name="Zhang San", email="zs@example.com",
+            name="张三", department="研发部", is_ldap=True, is_active=False,
+        )
+        self.client.force_login(self.admin)
+
+        resp = self.client.get(reverse("user_list") + "?type=ldap")
+        self.assertContains(resp, "zhangsan")
+        self.assertNotContains(resp, "普通成员")
+
+        resp = self.client.get(reverse("user_list") + "?status=inactive")
+        self.assertContains(resp, "zhangsan")
+        self.assertNotContains(resp, "普通成员")
+
+        resp = self.client.get(reverse("user_list") + "?role=admin")
+        self.assertContains(resp, "admin")
+        self.assertNotContains(resp, "zhangsan")
+
+        resp = self.client.get(reverse("user_list") + "?q=研发")
+        self.assertContains(resp, "zhangsan")
+        self.assertNotContains(resp, "普通成员")
+        self.assertContains(resp, "data-auto-filter")
+        self.assertContains(resp, "更改条件后自动筛选")
+
     @override_settings(LDAP_ENABLED=False)
     def test_ldap_controls_hidden_and_explained_when_disabled(self):
         self.client.force_login(self.admin)

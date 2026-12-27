@@ -62,7 +62,7 @@
             <tbody>
               {% for task in leftover_tasks %}
                 <tr>
-                  <td><a href="/tasks/{{ task.pk }}/">{{ task.title }}</a></td>
+                  <td><a href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a></td>
                   <td class="is-muted">{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</td>
                   <td><span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span></td>
                   <td class="is-num">{{ task.progress }}%</td>

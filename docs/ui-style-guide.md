@@ -99,13 +99,15 @@
 | 列表行 | `.row-list` `.row-item` `.row-main` `.row-title` `.row-meta` `.row-side` | 目标、遗留事项、会议行 |
 | 时间线 | `.timeline` `.tl-item` `.tl-time` `.tl-body` `.tl-actor` `.tl-note` `.tl-changes` | 最近动态、任务时间线 |
 | 表单 | `.field` `.mini-field` `.form-grid` `.form-actions` `.form-shell` `.help` `.field-error` | 输入框/下拉框全局已有样式 |
-| 筛选 | `.filter-bar` `.filter-grid` `.mini-field` `.filter-actions` `.check-field` | 任务列表筛选 |
+| 筛选 | `.filter-bar` `.filter-grid` `.mini-field` `.filter-actions` `.check-field` | 列表页筛选栏；配合 `data-auto-filter` 自动提交 |
+| 筛选反馈 | `.filter-live-hint` `.filter-result-count` | “更改条件后自动筛选”提示与结果数量 |
+| 快捷统计 | `.quick-stats` `.quick-stat` `.is-active` `.quick-stat--danger` | 可点击统计入口/快捷筛选链接 |
 | 附件 | `.att-list` `.att-item` `.att-name` `.att-meta` `.upload-row` | 上传/下载/移除 |
 | 提示 | `.flash-stack` `.flash` + `.flash--success` / `.flash--danger` / `.flash--warning` / `.flash--info`，`.note-strip` | 顶部消息与说明 |
 | 空状态 | `.empty` | 不额外加图标或插画 |
 | 专项卡片 | `.initiative-grid` `.initiative-card` `.initiative-name` `.initiative-progress` `.initiative-foot` | 专项列表 |
 | 专项头版 | `.cover` `.cover-main` `.cover-meta` `.cover-bg` `.cover-aside` `.gauge` `.cover-readout` `.cover-actions` | 专项详情顶部 |
-| 专项统计 | `.stat-hero` `.stat-bar` `.stat-row` `.dot` | 右栏任务统计 |
+| 专项统计 | `.stat-hero` `.stat-bar` `.stat-row` `.dot` `.stat-link` | 右栏任务统计；总数与各状态行为链接，跳转任务列表并自动筛选 |
 | 分页 | `.pager` `.is-current` `.is-disabled` | 列表分页 |
 | 登录 | `.login-page` `.login-shell` `.login-brand` `.login-card` `.login-title` `.login-sub` `.login-error` `.login-foot` | 登录页 |
 
@@ -232,6 +234,19 @@
   - **删除全部子目标**：同时删除全部子目标及其附件文件，不可恢复。
 - 删除子目标使用 `#subgoal-delete-dialog` 二次确认；删除目标/子目标均写入操作历史。
 - 确认删除按钮使用 `.btn--danger-solid`；页面普通位置仍使用描边 `.btn--danger`，红色只表达删除/警示语义。
+
+### 7.8 列表筛选与快捷统计约定
+
+- 列表页的 GET 筛选表单统一加 `data-auto-filter`：下拉框、复选框变化后立即提交；关键字输入停止 350ms 后自动提交，并处理中文输入法 `compositionstart/end`；回车可立即提交；空参数在提交前移除，保持 URL 简洁。页面不再展示常驻“筛选”按钮，仅在 `<noscript>` 中保留降级按钮；始终保留“重置”链接。
+- 筛选栏右侧显示 `.filter-live-hint`（更改条件后自动筛选）与 `.filter-result-count`（结果数量）；筛选结果为空时提示可调整条件或重置。
+- 列表/概览页顶部使用 `.quick-stats` 放置可点击统计入口，点击即进入对应筛选结果并高亮 `.is-active`：
+  - 专项列表：全部专项 / 进行中 / 已归档；
+  - 我的任务：未完成 / 已逾期 / 即将到期 / 其他 / 已完成；
+  - 会议纪要：全部会议 / 含遗留事项 / 我主持的；
+  - 成员管理：全部成员 / Owner / Member；
+  - 用户管理：全部用户 / 本地账号 / LDAP 账号 / 启用 / 停用 / 管理员。
+- 任务列表除类型、状态、负责人、关键字、排序、逾期/临期外，支持按所属目标筛选（`?goal=<id>` 或 `?goal=none`）；专项主页目标进度百分比与目标页子目标数量链接到该目标的任务列表。
+- 目标页子目标标题、会议详情遗留事项标题同样通过 `data-task-drawer` 打开任务更新抽屉。
 
 ## 8. 特殊范围
 

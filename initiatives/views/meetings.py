@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from initiatives.forms import MeetingForm, parse_leftover_rows
@@ -44,10 +45,40 @@ def _leftover_rows(meeting) -> list[dict]:
 @login_required
 def meeting_list(request, pk):
     initiative = get_object_or_404(Initiative, pk=pk)
+    base = initiative.meetings.select_related("host")
+    stats = {
+        "total": base.count(),
+        "with_leftover": base.filter(leftover_tasks__isnull=False).distinct().count(),
+        "hosted": base.filter(host=request.user).count(),
+    }
+    q = (request.GET.get("q") or "").strip()
+    scope = (request.GET.get("scope") or "").strip()
+    if scope not in ("leftover", "hosted"):
+        scope = ""
+
+    meetings = base.annotate(leftover_count=Count("leftover_tasks", distinct=True))
+    if q:
+        meetings = meetings.filter(
+            Q(title__icontains=q)
+            | Q(location__icontains=q)
+            | Q(conclusions__icontains=q)
+            | Q(content__icontains=q)
+            | Q(host__name__icontains=q)
+            | Q(host__display_name__icontains=q)
+            | Q(host__username__icontains=q)
+        )
+    if scope == "leftover":
+        meetings = meetings.filter(leftover_count__gt=0)
+    elif scope == "hosted":
+        meetings = meetings.filter(host=request.user)
+
     context = {
         "initiative": initiative,
-        "meetings": initiative.meetings.select_related("host").order_by("-held_at", "-id"),
+        "meetings": meetings.order_by("-held_at", "-id"),
         "can_edit": can_edit_initiative(request.user, initiative),
+        "stats": stats,
+        "filters": {"q": q, "scope": scope},
+        "has_filter": bool(q or scope),
     }
     return render(request, "initiatives/meeting_list.html", context)
 

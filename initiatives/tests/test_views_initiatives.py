@@ -81,3 +81,43 @@ class InitiativeViewTests(TestCase):
         resp = self.client.get(f"/initiatives/{self.init.pk}/")
         self.assertContains(resp, "已归档")
         self.assertNotContains(resp, f"/initiatives/{self.init.pk}/edit/")
+
+    def test_task_stats_link_to_auto_filtered_task_list(self):
+        create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="统计链接任务")
+        self.client.force_login(self.outsider)
+        resp = self.client.get(f"/initiatives/{self.init.pk}/")
+        base = f"/initiatives/{self.init.pk}/tasks/"
+        for href in (
+            base,
+            base + "?status=not_started",
+            base + "?status=in_progress",
+            base + "?status=done",
+            base + "?status=cancelled",
+            base + "?overdue=1",
+            base + "?upcoming=1",
+        ):
+            self.assertContains(resp, f'href="{href}"')
+        self.assertContains(resp, "stat-hero stat-link stat-hero-link")
+        filtered = self.client.get(base + "?status=not_started")
+        self.assertEqual([task.title for task in filtered.context["tasks"]], ["统计链接任务"])
+
+    def test_initiative_list_auto_filters_by_keyword_state_and_role(self):
+        archived = create_initiative(actor=self.admin, name="归档专项", owner_ids=[self.owner.pk])
+        set_archived(initiative=archived, actor=self.admin, archived=True)
+        self.client.force_login(self.member)
+
+        resp = self.client.get("/")
+        self.assertContains(resp, "data-auto-filter")
+        self.assertEqual({card["initiative"].name for card in resp.context["cards"]}, {"降本专项", "归档专项"})
+
+        resp = self.client.get("/?state=archived")
+        self.assertEqual([card["initiative"].name for card in resp.context["cards"]], ["归档专项"])
+
+        resp = self.client.get("/?role=member")
+        self.assertEqual([card["initiative"].name for card in resp.context["cards"]], ["降本专项"])
+
+        resp = self.client.get("/?q=背景")
+        self.assertEqual([card["initiative"].name for card in resp.context["cards"]], ["降本专项"])
+
+        resp = self.client.get("/?q=不存在的关键字")
+        self.assertContains(resp, "暂无符合条件的专项")

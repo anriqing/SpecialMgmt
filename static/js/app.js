@@ -135,6 +135,67 @@
     });
   }
 
+  function initAutoFilterForms() {
+    var forms = document.querySelectorAll('form[data-auto-filter]');
+    forms.forEach(function (form) {
+      if (form.dataset.autoFilterReady === '1') return;
+      form.dataset.autoFilterReady = '1';
+      var timer = null;
+      var composing = false;
+
+      function submitNow() {
+        window.clearTimeout(timer);
+        form.querySelectorAll('input[name], select[name]').forEach(function (control) {
+          if (control.type === 'checkbox' || control.type === 'radio') {
+            if (!control.checked) control.disabled = true;
+            return;
+          }
+          if (!String(control.value || '').trim()) control.disabled = true;
+        });
+        if (typeof form.requestSubmit === 'function') form.requestSubmit();
+        else form.submit();
+      }
+
+      function scheduleSubmit() {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(submitNow, 350);
+      }
+
+      form.querySelectorAll('select').forEach(function (select) {
+        select.addEventListener('change', function () {
+          window.clearTimeout(timer);
+          submitNow();
+        });
+      });
+
+      form.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(function (input) {
+        input.addEventListener('change', function () {
+          window.clearTimeout(timer);
+          submitNow();
+        });
+      });
+
+      form.querySelectorAll('input[type="text"], input[type="search"], input[type="date"]').forEach(function (input) {
+        input.addEventListener('compositionstart', function () {
+          composing = true;
+        });
+        input.addEventListener('compositionend', function () {
+          composing = false;
+          scheduleSubmit();
+        });
+        input.addEventListener('input', function () {
+          if (!composing) scheduleSubmit();
+        });
+        input.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            submitNow();
+          }
+        });
+      });
+    });
+  }
+
   function initGoalDialogs() {
     var goalDialog = document.getElementById('goal-delete-dialog');
     if (goalDialog) {
@@ -183,5 +244,6 @@
 
   initStatusProgressSync(document);
   initTaskDrawer();
+  initAutoFilterForms();
   initGoalDialogs();
 })();

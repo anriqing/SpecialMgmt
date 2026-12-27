@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.utils import timezone
 from accounts.models import User
 from initiatives.models import Goal, Initiative, Meeting, Membership, Role, Task, TaskKind, TaskStatus
 from initiatives.services.initiatives import create_initiative
@@ -57,6 +58,46 @@ class MeetingViewTests(TestCase):
         self.client.force_login(self.member)
         self.assertEqual(self.client.get(f"/initiatives/{self.init.pk}/meetings/new/").status_code, 403)
         self.assertEqual(self.client.post(f"/initiatives/{self.init.pk}/meetings/new/", self._post()).status_code, 403)
+
+    def test_meeting_list_auto_filters_by_keyword_scope_and_host(self):
+        owner_meeting = Meeting.objects.create(
+            initiative=self.init,
+            title="启动会",
+            held_at=timezone.now(),
+            location="3楼",
+            conclusions="结论",
+            host=self.owner,
+            created_by=self.owner,
+        )
+        Meeting.objects.create(
+            initiative=self.init,
+            title="复盘会",
+            held_at=timezone.now(),
+            conclusions="其他结论",
+            host=self.member,
+            created_by=self.owner,
+        )
+        Task.objects.create(
+            initiative=self.init,
+            kind=TaskKind.LEFTOVER,
+            meeting=owner_meeting,
+            title="遗留任务",
+            created_by=self.owner,
+        )
+        self.client.force_login(self.owner)
+        base = f"/initiatives/{self.init.pk}/meetings/"
+
+        resp = self.client.get(base + "?scope=leftover")
+        self.assertEqual([m.title for m in resp.context["meetings"]], ["启动会"])
+        self.assertContains(resp, "1 项")
+
+        resp = self.client.get(base + "?scope=hosted")
+        self.assertEqual([m.title for m in resp.context["meetings"]], ["启动会"])
+
+        resp = self.client.get(base + "?q=复盘")
+        self.assertEqual([m.title for m in resp.context["meetings"]], ["复盘会"])
+        self.assertContains(resp, "data-auto-filter")
+        self.assertContains(resp, "更改条件后自动筛选")
 
     def test_edit_updates_leftover_and_adds_new_without_resetting_progress(self):
         self.client.force_login(self.owner)

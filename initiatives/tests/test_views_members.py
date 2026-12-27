@@ -43,3 +43,21 @@ class MemberViewTests(TestCase):
         set_archived(initiative=self.init, actor=self.admin, archived=True)
         self.client.force_login(self.owner)
         self.assertEqual(self.client.post(f"/initiatives/{self.init.pk}/members/add/", {"user": self.newbie.pk}).status_code, 403)
+
+    def test_member_list_auto_filters_by_keyword_and_role(self):
+        self.client.force_login(self.owner)
+        base = f"/initiatives/{self.init.pk}/members/"
+
+        def member_usernames(resp):
+            return [membership.user.username for membership in resp.context["members"]]
+
+        resp = self.client.get(base + "?role=owner")
+        self.assertEqual(member_usernames(resp), ["owner"])
+
+        resp = self.client.get(base + "?role=member")
+        self.assertEqual(member_usernames(resp), ["member"])
+
+        resp = self.client.get(base + "?q=成员甲")
+        self.assertEqual(member_usernames(resp), ["member"])
+        self.assertContains(resp, "data-auto-filter")
+        self.assertContains(resp, "更改条件后自动筛选")

@@ -25,7 +25,7 @@
 </div>
 
 <section class="sheet filter-bar">
-  <form method="get" action="{% url 'task_list' initiative.pk %}" class="filter-grid">
+  <form method="get" action="{% url 'task_list' initiative.pk %}" class="filter-grid" data-auto-filter>
     <div class="mini-field">
       <label for="filter_kind">类型</label>
       <select name="kind" id="filter_kind">
@@ -55,6 +55,16 @@
       </select>
     </div>
     <div class="mini-field">
+      <label for="filter_goal">所属目标</label>
+      <select name="goal" id="filter_goal">
+        <option value="">全部</option>
+        {% for goal in goal_options %}
+          <option value="{{ goal.pk }}" {% if filters.goal == goal.pk|stringformat:"s" %}selected{% endif %}>{{ goal.title }}</option>
+        {% endfor %}
+        <option value="none" {% if filters.goal == "none" %}selected{% endif %}>不关联目标</option>
+      </select>
+    </div>
+    <div class="mini-field">
       <label for="filter_q">关键字</label>
       <input type="text" name="q" id="filter_q" value="{{ filters.q|default:'' }}" placeholder="标题或描述">
     </div>
@@ -70,7 +80,13 @@
         <input type="checkbox" name="overdue" id="filter_overdue" value="1" {% if filters.overdue == "1" %}checked{% endif %}>
         <span>仅看逾期</span>
       </label>
-      <button type="submit" class="btn btn--primary btn--sm">筛选</button>
+      <label class="check-field" for="filter_upcoming">
+        <input type="checkbox" name="upcoming" id="filter_upcoming" value="1" {% if filters.upcoming == "1" %}checked{% endif %}>
+        <span>仅看临期</span>
+      </label>
+      <span class="filter-live-hint">更改条件后自动筛选</span>
+      <span class="filter-result-count">共 {{ page_obj.paginator.count }} 项</span>
+      <noscript><button type="submit" class="btn btn--primary btn--sm">筛选</button></noscript>
       <a class="btn btn--ghost btn--sm" href="{% url 'task_list' initiative.pk %}">重置</a>
     </div>
   </form>
