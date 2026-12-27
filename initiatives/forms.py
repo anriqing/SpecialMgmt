@@ -303,3 +303,57 @@ class TaskProgressForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 2}),
         label="进展说明",
     )
+
+
+class MeetingForm(forms.Form):
+    title = forms.CharField(
+        max_length=200,
+        label="主题",
+        error_messages={
+            "required": "请填写会议主题",
+            "max_length": "会议主题不能超过 200 个字符",
+        },
+    )
+    held_at = forms.DateTimeField(
+        label="会议时间",
+        widget=forms.DateTimeInput(
+            attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"
+        ),
+        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"],
+        error_messages={
+            "required": "请填写会议时间",
+            "invalid": "会议时间格式无效",
+        },
+    )
+    location = forms.CharField(
+        required=False,
+        max_length=200,
+        label="地点",
+        error_messages={"max_length": "会议地点不能超过 200 个字符"},
+    )
+    host = forms.ModelChoiceField(
+        queryset=active_user_queryset(),
+        required=False,
+        label="主持人",
+        error_messages={"invalid_choice": "所选主持人无效"},
+    )
+    attendees = forms.ModelMultipleChoiceField(
+        queryset=active_user_queryset(),
+        required=False,
+        label="参会人",
+        error_messages={"invalid_choice": "所选参会人无效"},
+    )
+    other_attendees = forms.CharField(required=False, label="其他参会人")
+    content = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        label="纪要正文",
+    )
+    conclusions = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 4}),
+        label="会议结论",
+        error_messages={"required": "请填写会议结论"},
+    )
+
+    def assignee_options(self):
+        return active_user_queryset()

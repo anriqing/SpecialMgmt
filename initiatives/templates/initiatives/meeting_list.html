@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}会议纪要 - {{ initiative.name }} - 专项管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 mb-1">会议纪要：{{ initiative.name }}</h1>
+    <div class="text-muted small">查看该专项的全部会议纪要</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if can_edit %}
+      <a class="btn btn-primary btn-sm" href="{% url 'meeting_create' initiative.pk %}">新建会议</a>
+    {% endif %}
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    {% if meetings %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>主题</th>
+              <th>会议时间</th>
+              <th>主持人</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for meeting in meetings %}
+              <tr>
+                <td><a class="text-decoration-none" href="{% url 'meeting_detail' meeting.pk %}">{{ meeting.title }}</a></td>
+                <td class="small text-nowrap">{{ meeting.held_at|date:"Y-m-d H:i" }}</td>
+                <td>{% if meeting.host %}{{ meeting.host.label }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">暂无会议纪要</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

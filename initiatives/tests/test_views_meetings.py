@@ -1,0 +1,77 @@
+from django.test import TestCase
+from accounts.models import User
+from initiatives.models import Initiative, Meeting, Membership, Role, Task, TaskKind, TaskStatus
+from initiatives.services.initiatives import create_initiative
+from initiatives.services.meetings import save_meeting
+from initiatives.services.tasks import update_task_progress
+
+
+class MeetingViewTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(username="admin", password="x", is_staff=True)
+        self.owner = User.objects.create_user(username="owner", password="x")
+        self.member = User.objects.create_user(username="member", password="x")
+        self.init = create_initiative(actor=self.admin, name="A", owner_ids=[self.owner.pk])
+        Membership.objects.create(initiative=self.init, user=self.member, role=Role.MEMBER)
+
+    def _post(self, **over):
+        data = {"title": "启动会", "held_at": "2026-12-01T09:30", "location": "3楼", "host": self.owner.pk,
+                "attendees": [self.owner.pk, self.member.pk], "other_attendees": "", "content": "正文",
+                "conclusions": "结论1",
+                "leftover_id": [""], "leftover_title": ["补充方案"], "leftover_description": [""],
+                "leftover_assignee": [str(self.member.pk)], "leftover_due_date": ["2027-01-10"]}
+        data.update(over)
+        return data
+
+    def test_owner_creates_meeting_with_leftover_and_sees_detail(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(f"/initiatives/{self.init.pk}/meetings/new/", self._post())
+        m = Meeting.objects.get(initiative=self.init, title="启动会")
+        self.assertRedirects(resp, f"/meetings/{m.pk}/")
+        self.assertEqual(m.leftover_tasks.get().kind, TaskKind.LEFTOVER)
+        resp = self.client.get(f"/meetings/{m.pk}/")
+        self.assertContains(resp, "结论1")
+        self.assertContains(resp, "补充方案")
+        self.assertEqual(self.client.get(f"/initiatives/{self.init.pk}/meetings/").status_code, 200)
+
+    def test_member_cannot_create_or_edit(self):
+        self.client.force_login(self.member)
+        self.assertEqual(self.client.get(f"/initiatives/{self.init.pk}/meetings/new/").status_code, 403)
+        self.assertEqual(self.client.post(f"/initiatives/{self.init.pk}/meetings/new/", self._post()).status_code, 403)
+
+    def test_edit_updates_leftover_and_adds_new_without_resetting_progress(self):
+        self.client.force_login(self.owner)
+        self.client.post(f"/initiatives/{self.init.pk}/meetings/new/", self._post())
+        m = Meeting.objects.get(initiative=self.init, title="启动会")
+        t = m.leftover_tasks.get()
+        update_task_progress(task=t, actor=self.member, status=TaskStatus.IN_PROGRESS, progress=50)
+        data = self._post(conclusions="结论2",
+                          leftover_id=[str(t.pk), ""], leftover_title=["修改后", "新增项"],
+                          leftover_description=["", ""], leftover_assignee=["", ""], leftover_due_date=["", ""])
+        resp = self.client.post(f"/meetings/{m.pk}/edit/", data)
+        self.assertRedirects(resp, f"/meetings/{m.pk}/")
+        t.refresh_from_db()
+        self.assertEqual((t.title, t.progress, t.status, t.assignee_id), ("修改后", 50, TaskStatus.IN_PROGRESS, None))
+        self.assertEqual(m.leftover_tasks.count(), 2)
+
+    def test_foreign_leftover_id_rerenders_with_error(self):
+        self.client.force_login(self.owner)
+        self.client.post(f"/initiatives/{self.init.pk}/meetings/new/", self._post(title="另一场"))
+        foreign = Meeting.objects.get(title="另一场").leftover_tasks.get()
+        data = self._post(leftover_id=["", str(foreign.pk)], leftover_title=["新行", "偷改"])
+        resp = self.client.post(f"/initiatives/{self.init.pk}/meetings/new/", data)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(Task.objects.filter(title="新行").exists())
+        foreign.refresh_from_db()
+        self.assertEqual(foreign.title, "补充方案")
+
+    def test_blank_conclusions_or_bad_leftover_row_shows_form_error(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(f"/initiatives/{self.init.pk}/meetings/new/", self._post(conclusions=""))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Meeting.objects.count(), 0)
+        resp = self.client.post(f"/initiatives/{self.init.pk}/meetings/new/",
+                                self._post(leftover_id=[str(999999)], leftover_title=["x"], leftover_description=[""],
+                                           leftover_assignee=[""], leftover_due_date=[""]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Meeting.objects.count(), 0)

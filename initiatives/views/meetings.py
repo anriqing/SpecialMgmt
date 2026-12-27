@@ -1,0 +1,154 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+
+from initiatives.forms import MeetingForm, parse_leftover_rows
+from initiatives.models import Initiative, Meeting
+from initiatives.services.meetings import save_meeting
+from initiatives.services.permissions import can_edit_initiative
+
+
+def _form_fields(cleaned_data) -> dict:
+    return {
+        "title": cleaned_data["title"],
+        "held_at": cleaned_data["held_at"],
+        "location": cleaned_data["location"],
+        "host": cleaned_data["host"],
+        "attendees": list(cleaned_data["attendees"]),
+        "other_attendees": cleaned_data["other_attendees"],
+        "content": cleaned_data["content"],
+        "conclusions": cleaned_data["conclusions"],
+    }
+
+
+def _leftover_rows(meeting) -> list[dict]:
+    return [
+        {
+            "id": task.pk,
+            "title": task.title,
+            "description": task.description,
+            "assignee_id": task.assignee_id,
+            "due_date": task.due_date,
+        }
+        for task in meeting.leftover_tasks.order_by("id")
+    ]
+
+
+@login_required
+def meeting_list(request, pk):
+    initiative = get_object_or_404(Initiative, pk=pk)
+    context = {
+        "initiative": initiative,
+        "meetings": initiative.meetings.select_related("host").order_by("-held_at", "-id"),
+        "can_edit": can_edit_initiative(request.user, initiative),
+    }
+    return render(request, "initiatives/meeting_list.html", context)
+
+
+@login_required
+def meeting_detail(request, pk):
+    meeting = get_object_or_404(
+        Meeting.objects.select_related("initiative", "host"), pk=pk
+    )
+    initiative = meeting.initiative
+    context = {
+        "meeting": meeting,
+        "initiative": initiative,
+        "leftover_tasks": meeting.leftover_tasks.select_related("assignee").order_by("id"),
+        "can_edit": can_edit_initiative(request.user, initiative),
+        "attachments": [],
+        "can_upload_attachment": False,
+        "attachment_target_type": "meeting",
+        "attachment_target_id": meeting.pk,
+    }
+    return render(request, "initiatives/meeting_detail.html", context)
+
+
+@login_required
+def meeting_create(request, pk):
+    initiative = get_object_or_404(Initiative, pk=pk)
+    if not can_edit_initiative(request.user, initiative):
+        raise PermissionDenied("无权在该专项创建会议纪要")
+    if request.method == "POST":
+        form = MeetingForm(request.POST)
+        leftover_rows = []
+        if form.is_valid():
+            try:
+                rows = parse_leftover_rows(request.POST)
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                try:
+                    meeting = save_meeting(
+                        actor=request.user,
+                        initiative=initiative,
+                        fields=_form_fields(form.cleaned_data),
+                        leftovers=rows,
+                    )
+                except ValidationError as exc:
+                    form.add_error(None, exc)
+                else:
+                    messages.success(request, "会议纪要已创建")
+                    return redirect("meeting_detail", pk=meeting.pk)
+    else:
+        form = MeetingForm()
+        leftover_rows = []
+    context = {
+        "form": form,
+        "initiative": initiative,
+        "meeting": None,
+        "leftover_rows": leftover_rows,
+    }
+    return render(request, "initiatives/meeting_form.html", context)
+
+
+@login_required
+def meeting_edit(request, pk):
+    meeting = get_object_or_404(Meeting.objects.select_related("initiative"), pk=pk)
+    initiative = meeting.initiative
+    if not can_edit_initiative(request.user, initiative):
+        raise PermissionDenied("无权编辑该会议纪要")
+    if request.method == "POST":
+        form = MeetingForm(request.POST)
+        leftover_rows = []
+        if form.is_valid():
+            try:
+                rows = parse_leftover_rows(request.POST)
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                try:
+                    meeting = save_meeting(
+                        actor=request.user,
+                        initiative=initiative,
+                        meeting=meeting,
+                        fields=_form_fields(form.cleaned_data),
+                        leftovers=rows,
+                    )
+                except ValidationError as exc:
+                    form.add_error(None, exc)
+                else:
+                    messages.success(request, "会议纪要已更新")
+                    return redirect("meeting_detail", pk=meeting.pk)
+    else:
+        form = MeetingForm(
+            initial={
+                "title": meeting.title,
+                "held_at": meeting.held_at,
+                "location": meeting.location,
+                "host": meeting.host_id,
+                "attendees": list(meeting.attendees.values_list("pk", flat=True)),
+                "other_attendees": meeting.other_attendees,
+                "content": meeting.content,
+                "conclusions": meeting.conclusions,
+            }
+        )
+        leftover_rows = _leftover_rows(meeting)
+    context = {
+        "form": form,
+        "initiative": initiative,
+        "meeting": meeting,
+        "leftover_rows": leftover_rows,
+    }
+    return render(request, "initiatives/meeting_form.html", context)

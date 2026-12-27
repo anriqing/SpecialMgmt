@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import goals as goal_views
 from .views import initiatives as initiative_views
+from .views import meetings as meeting_views
 from .views import members as member_views
 from .views import tasks as task_views
 
@@ -30,4 +31,8 @@ urlpatterns = [
     path("initiatives/<int:pk>/tasks/new/", task_views.task_create, name="task_create"),
     path("tasks/<int:pk>/progress/", task_views.task_progress, name="task_progress"),
     path("my-tasks/", task_views.my_tasks, name="my_tasks"),
+    path("initiatives/<int:pk>/meetings/", meeting_views.meeting_list, name="meeting_list"),
+    path("initiatives/<int:pk>/meetings/new/", meeting_views.meeting_create, name="meeting_create"),
+    path("meetings/<int:pk>/", meeting_views.meeting_detail, name="meeting_detail"),
+    path("meetings/<int:pk>/edit/", meeting_views.meeting_edit, name="meeting_edit"),
 ]
