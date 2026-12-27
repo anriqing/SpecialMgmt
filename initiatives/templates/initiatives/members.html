@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}成员管理 - {{ initiative.name }} - 专项管理系统{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h4 mb-1">成员管理：{{ initiative.name }}</h1>
+    <div class="text-muted small">管理该专项的 Owner 与成员</div>
+  </div>
+  <div>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'initiative_detail' initiative.pk %}">返回专项</a>
+  </div>
+</div>
+
+{% if can_manage %}
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5 card-title">添加成员</h2>
+      <form method="post" action="{% url 'member_add' initiative.pk %}" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <div class="col-sm-8 col-md-6">
+          <label class="form-label" for="{{ form.user.id_for_label }}">{{ form.user.label }}</label>
+          {{ form.user }}
+          {% for error in form.user.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-primary">添加</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body">
+    <h2 class="h5 card-title">成员列表</h2>
+    {% if members %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>姓名</th>
+              <th>用户名</th>
+              <th>角色</th>
+              {% if can_manage %}<th class="text-end">操作</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in members %}
+              <tr>
+                <td>{{ m.user.label }}</td>
+                <td>{{ m.user.username }}</td>
+                <td>
+                  {% if m.role == "owner" %}
+                    <span class="badge bg-primary">Owner</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Member</span>
+                  {% endif %}
+                </td>
+                {% if can_manage %}
+                  <td class="text-end">
+                    {% if m.role != "owner" %}
+                      <form method="post" action="{% url 'member_remove' initiative.pk m.user.pk %}" class="d-inline mb-0">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm">移除</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">暂无成员</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

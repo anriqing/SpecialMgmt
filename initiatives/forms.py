@@ -110,3 +110,14 @@ class OwnersForm(forms.Form):
             "invalid_choice": "所选 Owner 无效",
         },
     )
+
+
+class MemberAddForm(forms.Form):
+    user = forms.ModelChoiceField(
+        queryset=User.objects.filter(is_active=True).order_by("display_name", "username"),
+        label="用户",
+        error_messages={
+            "required": "请选择要添加的用户",
+            "invalid_choice": "所选用户无效",
+        },
+    )
