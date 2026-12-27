@@ -13,10 +13,10 @@ from initiatives.services.tasks import create_task
 
 
 def _first_error(form) -> str:
-    lines = form.errors.as_text().strip().splitlines()
-    if not lines:
-        return "提交内容无效"
-    return lines[0].lstrip("* ").strip()
+    for field, errors in form.errors.items():
+        if errors:
+            return errors[0]
+    return "提交内容无效"
 
 
 @login_required

@@ -1,3 +1,4 @@
+from django.contrib.messages import get_messages
 from django.test import TestCase
 from accounts.models import User
 from initiatives.models import Goal, Initiative, Membership, Role, Task, TaskKind
@@ -46,3 +47,19 @@ class GoalViewTests(TestCase):
         resp = self.client.post(f"/initiatives/{self.init.pk}/subgoals/new/", {"goal": other_goal.pk, "title": "非法"})
         self.assertEqual(resp.status_code, 302)
         self.assertFalse(Task.objects.filter(title="非法").exists())
+
+    def test_invalid_goal_flashes_chinese_message_not_field_name(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(f"/initiatives/{self.init.pk}/goals/new/", {"title": ""}, follow=True)
+        flashed = [str(m) for m in get_messages(resp.wsgi_request)]
+        self.assertIn("请填写目标名称", flashed)
+        self.assertNotIn("title", flashed)
+
+    def test_invalid_subgoal_flashes_chinese_message_not_field_name(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(
+            f"/initiatives/{self.init.pk}/subgoals/new/", {"goal": "", "title": "x"}, follow=True
+        )
+        flashed = [str(m) for m in get_messages(resp.wsgi_request)]
+        self.assertIn("请选择所属目标", flashed)
+        self.assertNotIn("goal", flashed)
