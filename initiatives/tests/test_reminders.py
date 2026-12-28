@@ -45,7 +45,7 @@ class ReminderTests(TestCase):
         html_parts = [content for content, mimetype in msg.alternatives if mimetype == "text/html"]
         self.assertEqual(len(html_parts), 1)
         self.assertIn("已逾期", html_parts[0])
-        self.assertIn("#F5F8F9", html_parts[0])
+        self.assertIn("#eef1f5", html_parts[0])
 
     def test_unassigned_upcoming_and_overdue_go_to_all_owners(self):
         self._task("无主临期", TODAY + timedelta(days=1))

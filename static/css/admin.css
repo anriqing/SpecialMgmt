@@ -1,6 +1,6 @@
 /* =========================================================
-   专项管理 · Django 管理后台浅色主题
-   与 static/css/app.css 使用同一套设计令牌与组件语言。
+   专项管理 · Django 管理后台主题
+   现行规范：docs/visual-style-guide.md（Precision Instrument）。
    覆盖 Django admin 自身样式，不修改 Django 包内文件。
    ========================================================= */
 
@@ -522,3 +522,243 @@ a.section:link, a.section:visited { color: var(--body-fg); }
 #changelist .toplinks a:link, #changelist .toplinks a:visited { color: var(--link-fg); }
 .inline-group { background: transparent; border: 0; }
 .inline-related h3 { background: var(--adm-tint); color: var(--body-fg); border-top-color: var(--adm-line); border-bottom-color: var(--adm-line); }
+
+/* =========================================================
+   Precision Instrument · 管理后台迁移层
+   规范：docs/visual-style-guide.md
+   ========================================================= */
+
+:root {
+  --ink-900: #0f172a;
+  --ink-800: #1e293b;
+  --ink-700: #334155;
+  --ink-500: #556377;
+  --ink-400: #64748b;
+  --ink-300: #8494a8;
+  --ink-100: #e2e8f0;
+  --paper: #eef1f5;
+  --surface-sunken: #f7f9fb;
+  --accent-red: #c7000b;
+  --accent-red-strong: #a80009;
+  --accent-soft: #fdeff0;
+  --accent-line: #f0c9cc;
+  --ok: #047857;
+  --ok-soft: #e7f5ee;
+  --ok-line: #b9e0cd;
+  --ok-ink: #065f46;
+  --warn: #b45309;
+  --warn-soft: #fdf3e3;
+  --warn-ink: #92400e;
+  --err: #b91c1c;
+  --err-soft: #fdecec;
+  --err-ink: #991b1b;
+  --info: #0e6a9e;
+  --info-soft: #eaf3fa;
+  --info-ink: #1d4ed8;
+
+  --primary: var(--accent-red);
+  --secondary: var(--accent-red-strong);
+  --accent: var(--accent-red);
+  --primary-fg: #ffffff;
+  --body-fg: var(--ink-900);
+  --body-bg: var(--paper);
+  --body-quiet-color: var(--ink-500);
+  --body-medium-color: var(--ink-700);
+  --body-loud-color: var(--ink-900);
+  --header-color: #f8fafc;
+  --header-branding-color: #f8fafc;
+  --header-bg: #0f172a;
+  --header-link-color: #f8fafc;
+  --breadcrumbs-fg: var(--ink-500);
+  --breadcrumbs-link-fg: var(--info);
+  --breadcrumbs-bg: transparent;
+  --link-fg: var(--info);
+  --link-hover-color: var(--accent-red);
+  --link-selected-fg: var(--accent-red);
+  --hairline-color: #edf1f5;
+  --border-color: #e2e8f0;
+  --error-fg: var(--err);
+  --message-success-bg: var(--ok-soft);
+  --message-warning-bg: var(--warn-soft);
+  --message-error-bg: var(--err-soft);
+  --darkened-bg: var(--surface-sunken);
+  --selected-bg: var(--accent-soft);
+  --selected-row: var(--surface-sunken);
+  --button-fg: #ffffff;
+  --button-bg: var(--accent-red);
+  --button-hover-bg: var(--accent-red-strong);
+  --default-button-bg: var(--accent-red);
+  --default-button-hover-bg: var(--accent-red-strong);
+  --close-button-bg: #64748b;
+  --close-button-hover-bg: #475569;
+  --delete-button-bg: var(--err);
+  --delete-button-hover-bg: var(--err-ink);
+  --object-tools-fg: #ffffff;
+  --object-tools-bg: var(--accent-red);
+  --object-tools-hover-bg: var(--accent-red-strong);
+  --font-family-primary: "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-family-monospace: "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  --adm-display: "Bahnschrift", "Microsoft YaHei", sans-serif;
+  --adm-line: #e2e8f0;
+  --adm-line-soft: #edf1f5;
+  --adm-muted: var(--ink-500);
+  --adm-surface: #ffffff;
+  --adm-tint: var(--surface-sunken);
+  --adm-danger: var(--err);
+}
+
+body {
+  color: var(--ink-900);
+  font-family: var(--font-family-primary);
+  font-size: 12px;
+  background: var(--paper);
+}
+
+a:link, a:visited { color: var(--info); }
+a:focus, a:hover { color: var(--accent-red); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent-red);
+  outline-offset: 2px;
+}
+
+h1 { margin: 0 0 16px; font-family: var(--adm-display); font-size: 22px; font-weight: 600; color: var(--ink-900); }
+h2 { color: var(--ink-800); }
+h3 { color: var(--ink-700); }
+
+#header {
+  min-height: 58px;
+  padding: 12px 24px;
+  background-color: #0f172a;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(135deg, #0f172a 0%, #16243a 58%, #0b1220 100%);
+  background-size: 18px 18px, 18px 18px, 100% 100%;
+  border-bottom: 0;
+  color: #f8fafc;
+}
+#site-name { font-family: var(--adm-display); font-size: 15px; font-weight: 600; letter-spacing: 0.03em; }
+#site-name a:link, #site-name a:visited { color: #f8fafc; }
+#site-name a:hover { color: #ffffff; text-decoration: none; }
+.admin-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  font-family: var(--adm-display);
+  font-size: 14px;
+  background: linear-gradient(160deg, #d6111c 0%, var(--accent-red) 100%);
+  box-shadow: 0 2px 8px rgba(199, 0, 11, 0.35);
+}
+#user-tools { color: #94a3b8; font-size: 11px; }
+#user-tools a, #logout-form button { color: #cbd5e1; font-size: 11px; }
+#user-tools a:hover, #logout-form button:hover { color: #ffffff; }
+
+div.breadcrumbs { padding: 9px 24px; border-bottom: 1px solid var(--adm-line); color: var(--ink-400); font-family: var(--font-family-monospace); font-size: 10px; }
+div.breadcrumbs a { color: var(--ink-500); }
+
+#nav-sidebar { width: 220px; flex-basis: 220px; background: var(--adm-surface); border-right: 1px solid var(--adm-line); }
+.toggle-nav-sidebar { background: var(--adm-surface); border-right: 1px solid var(--adm-line); color: var(--accent-red); }
+.toggle-nav-sidebar:hover, .toggle-nav-sidebar:focus { background: var(--surface-sunken); }
+#nav-filter { border: 1px solid var(--adm-line); border-radius: 4px; background: var(--adm-surface); color: var(--ink-900); font-size: 11px; }
+#nav-sidebar .current-model { background: var(--accent-soft); }
+#nav-sidebar .current-app .section:link, #nav-sidebar .current-app .section:visited { color: var(--accent-red); }
+
+#content { padding: 20px 24px 36px; }
+.dashboard #content { width: auto; max-width: 1440px; }
+
+.module,
+#changelist .results,
+#changelist-filter,
+body.login #content-main {
+  border: 1px solid var(--adm-line-soft);
+  border-radius: 6px;
+  background: var(--adm-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.module h2, .module caption, .inline-group h2 {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--adm-line-soft);
+  background: var(--adm-surface);
+  color: var(--ink-800);
+  font-size: 13px;
+  font-weight: 600;
+}
+.module caption a.section:link, .module caption a.section:visited { color: var(--ink-800); font-family: var(--adm-display); font-size: 14px; }
+
+.dashboard .module table th,
+#changelist table thead th {
+  padding: 8px 10px;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--adm-line);
+  color: var(--ink-300);
+  font-family: var(--font-family-monospace);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dashboard .module table td, #changelist table tbody td, #changelist table tbody th { padding: 9px 10px; border-bottom: 1px solid var(--adm-line-soft); color: var(--ink-700); font-size: 12px; }
+.dashboard .module table tr:nth-child(odd), #changelist table tbody tr:nth-child(odd) { background: var(--adm-surface); }
+.dashboard .module table tr:hover, #changelist table tbody tr:hover { background: var(--surface-sunken); }
+#changelist table tbody tr.selected { background: var(--accent-soft); }
+.dashboard .module table td a { font-weight: 600; }
+
+.object-tools a:link, .object-tools a:visited {
+  padding: 7px 12px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #d6111c 0%, var(--accent-red) 100%);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.object-tools a:hover, .object-tools a:focus { background: var(--accent-red-strong); color: #ffffff; }
+
+input[type=text], input[type=password], input[type=email], input[type=url], input[type=number], input[type=date], textarea, select {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--adm-line);
+  border-radius: 4px;
+  background: var(--adm-surface);
+  color: var(--ink-900);
+  font-size: 12px;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--accent-red); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+label { color: var(--ink-500); font-size: 11px; font-weight: 600; }
+.help, .helptext { color: var(--ink-400); font-size: 10px; }
+.errornote { border: 1px solid var(--err-line); border-left: 3px solid var(--err); border-radius: 4px; background: var(--err-soft); color: var(--err-ink); }
+ul.messagelist li { border-radius: 4px; font-size: 12px; }
+ul.messagelist li.success { background: var(--ok-soft); color: var(--ok-ink); }
+ul.messagelist li.warning { background: var(--warn-soft); color: var(--warn-ink); }
+ul.messagelist li.error { background: var(--err-soft); color: var(--err-ink); }
+
+.submit-row { border-radius: 6px; background: var(--surface-sunken); border: 1px solid var(--adm-line-soft); }
+.submit-row input, .button, input[type=submit], input[type=button] { min-height: 30px; padding: 0 12px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+input.default, .submit-row input.default { background: linear-gradient(180deg, #d6111c 0%, var(--accent-red) 100%); color: #ffffff; border-color: var(--accent-red); }
+input.default:hover, .submit-row input.default:hover { background: var(--accent-red-strong); }
+.submit-row a.deletelink { border-radius: 4px; background: var(--err); color: #ffffff; }
+.submit-row a.deletelink:hover { background: var(--err-ink); }
+
+#changelist-filter { border-radius: 6px; }
+#changelist-filter h2 { padding: 10px 12px; background: var(--adm-surface); border-bottom: 1px solid var(--adm-line-soft); font-size: 12px; }
+#changelist-filter h3 { color: var(--ink-500); font-family: var(--font-family-monospace); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+#changelist-filter li.selected a { color: var(--accent-red); font-weight: 600; }
+#changelist .actions { border: 1px solid var(--adm-line-soft); border-radius: 4px; background: var(--surface-sunken); color: var(--ink-500); }
+
+body.login { background: var(--paper); }
+body.login #header { justify-content: flex-start; padding: 22px 26px 0; border-bottom: 0; background: transparent; background-image: none; }
+body.login #site-name a:link, body.login #site-name a:visited { color: var(--ink-900); }
+body.login #content { padding: 16px 26px 26px; }
+body.login #content-main { border-radius: 6px; padding: 20px 22px; box-shadow: 0 14px 36px -28px rgba(15, 23, 42, 0.35); }
+body.login #login-form label { font-size: 11px; color: var(--ink-500); }
+body.login #login-form input[type=text], body.login #login-form input[type=password] { min-height: 34px; font-size: 12px; }
+body.login .submit-row input { min-height: 34px; font-size: 12px; }
+body.login .password-reset-link a { color: var(--info); font-size: 11px; }
+
+.paginator { color: var(--ink-400); font-family: var(--font-family-monospace); font-size: 10px; }
+.paginator a:link, .paginator a:visited { border: 1px solid var(--adm-line); border-radius: 4px; background: var(--adm-surface); color: var(--ink-500); }
+.paginator a:hover { border-color: var(--ink-900); background: var(--ink-900); color: #ffffff; }
+
+@media (max-width: 1024px) {
+  #nav-sidebar { width: 180px; flex-basis: 180px; }
+  #content { padding: 16px; }
+}

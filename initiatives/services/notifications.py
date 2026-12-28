@@ -81,8 +81,8 @@ def send_assignment_email(task) -> bool:
             heading="新的任务已分配给你",
             intro="有一项新任务分配给你，请查看任务详情并及时跟进。",
             badge_label="新任务",
-            badge_bg="#EAF1F4",
-            badge_fg="#36596C",
+            badge_bg="#eaf3fa",
+            badge_fg="#1d4ed8",
         )
     except Exception:
         logger.exception("发送任务分配邮件失败：task=%s assignee=%s", task.pk, assignee.pk)
@@ -114,12 +114,12 @@ def send_reminders(today=None) -> int:
             label = "已逾期"
             heading = "任务已逾期"
             intro = "以下任务已超过截止日期，请尽快处理。"
-            badge_bg, badge_fg = "#F9ECEB", "#9E4640"
+            badge_bg, badge_fg = "#fdecec", "#991b1b"
         else:
             label = "即将到期"
             heading = "任务即将到期"
             intro = "以下任务即将到期，请留意截止时间。"
-            badge_bg, badge_fg = "#FBF3E4", "#8A5E19"
+            badge_bg, badge_fg = "#fdf3e3", "#92400e"
         subject = f"【专项任务·{label}】{task.title}"
         if task.assignee is not None:
             recipients = [task.assignee]

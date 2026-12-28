@@ -57,6 +57,16 @@
       </div>
     </aside>
     <main class="main">
+      <header class="topbar">
+        <div class="topbar__main">
+          <span class="topbar__kicker">SPECIALMGMT / 专项管理</span>
+          <span class="topbar__title">{{ topbar_label }}</span>
+        </div>
+        <div class="topbar__meta">
+          <span class="topbar__user">{{ user.label }}</span>
+          <span class="topbar__role">{% if user.is_staff %}系统管理员{% else %}专项成员{% endif %}</span>
+        </div>
+      </header>
       <div class="page">
         {% if messages %}
           <div class="flash-stack" role="status">

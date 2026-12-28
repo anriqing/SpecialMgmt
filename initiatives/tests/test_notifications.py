@@ -37,7 +37,7 @@ class AssignmentEmailTests(TestCase):
         html = html_parts[0]
         self.assertIn("整理清单", html)
         self.assertIn("专项A", html)
-        self.assertIn("#F5F8F9", html)
+        self.assertIn("#eef1f5", html)
         self.assertIn(f"http://sm.internal:8000/tasks/{task.pk}/", html)
 
     def test_no_email_when_disabled_or_unassigned(self):

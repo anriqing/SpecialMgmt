@@ -18,14 +18,12 @@
 - **成员与用户管理**：成员列表、用户列表支持快捷统计与关键字/角色/状态自动筛选。
 - **成员与角色**：系统管理员、专项 Owner、专项 Member、其他登录用户。
 - **用户管理**（`/manage/users/`，系统管理员）：查看本地与 LDAP 用户（用户名、姓名、部门、DisplayName、电子邮件、类型、状态）；按用户名从 LDAP 获取并添加/更新 LDAP 用户；一键批量同步全部 LDAP 用户。
-- **通知**：任务分配邮件 + 每日临期/逾期提醒（cron 调用管理命令）；邮件同时提供纯文本正文与浅色 HTML 版本。
+- **通知**：任务分配邮件 + 每日临期/逾期提醒（cron 调用管理命令）；邮件同时提供纯文本正文与 Precision Instrument 规范配色的 HTML 版本。
 - **LDAP**：可选，`LDAP_ENABLED=false` 时退回纯本地账号登录；LDAP 不可用时本地账号始终可用。属性映射包括 DisplayName、电子邮件、姓名（默认 `extensionAttribute1`）、部门（默认 `physicalDeliveryOfficeName`）。
 
-## 视觉规范与设计系统
+全站已按 [Precision Instrument 视觉规范](docs/visual-style-guide.md) 完成整体视觉迁移：Slate/Ink 灰阶 + 华为红 `#c7000b` 主行动色，Bahnschrift / Microsoft YaHei / Cascadia Mono 字体体系，深色渐变左侧 rail、62px 顶栏、整屏分栏登录页；主画布最大 1600px 居中，表单/系统页最大 1440px；管理后台与邮件模板同步使用新规范配色。仓库根目录的 `AGENTS.md` / `CLAUDE.md` 已将该规范设为后续开发（包括 AI 编码代理）的默认约束；旧版 [清爽淡雅规范](docs/ui-style-guide.md) 仅作历史参考。原有静态样张 [客户满意度提升专项 demo](demo/customer-satisfaction-initiative.html) 与 [易用性专项任务工作台 demo](demo/usability-task-workbench.html) 为旧版视觉历史样张。
 
-全站采用清爽淡雅的浅色视觉系统：雾蓝灰主色 + 青绿点缀，保留左侧栏与高信息密度台账，桌面端优先。设计令牌与组件类统一维护在 `static/css/app.css`，新增页面请先阅读 [视觉规范](docs/ui-style-guide.md)。仓库根目录的 `AGENTS.md` / `CLAUDE.md` 已将该规范设为后续开发（包括 AI 编码代理）的默认约束；已确认的静态视觉样张见 [客户满意度提升专项 demo](demo/customer-satisfaction-initiative.html)，任务列表/抽屉与目标删除交互样张见 [易用性专项任务工作台 demo](demo/usability-task-workbench.html)。
-
-范围说明：业务页面与登录页使用 `app.css`；Django 管理后台使用 `templates/admin/base_site.html` + `static/css/admin.css`；邮件通知的 HTML 版本在 `templates/emails/task_notification.html`。当前不做手机/窄屏专门适配。
+范围说明：业务页面与登录页使用 `app.css`；Django 管理后台使用 `templates/admin/base_site.html`、`templates/admin/app_list.html` 与 `static/css/admin.css`；邮件通知的 HTML 版本在 `templates/emails/task_notification.html`。当前不做手机/窄屏专门适配。
 
 ## 本地开发（Windows / Linux 均可）
 

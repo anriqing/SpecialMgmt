@@ -1,5 +1,13 @@
+_SECTION_LABELS = {
+    "my_tasks": "我的任务",
+    "initiative_create": "新建专项",
+    "users": "用户管理",
+    "initiatives": "专项管理",
+}
+
+
 def nav(request):
-    """给模板提供当前所在的导航分区，用于侧栏高亮。"""
+    """给模板提供当前所在的导航分区，用于侧栏高亮和顶栏标题。"""
     path = request.path
     if path == "/my-tasks/":
         section = "my_tasks"
@@ -11,4 +19,7 @@ def nav(request):
         section = "initiatives"
     else:
         section = ""
-    return {"nav_section": section}
+    return {
+        "nav_section": section,
+        "topbar_label": _SECTION_LABELS.get(section, "专项管理"),
+    }
