@@ -1,0 +1,36 @@
+{% load initiative_extras %}
+<ul class="timeline">
+  {% for entry in entries %}
+    <li class="tl-item tl-item--{{ entry.action_tone }}">
+      {% if entry.target_url %}<a class="tl-entry-link" href="{{ entry.target_url }}">{% else %}<div class="tl-entry">{% endif %}
+        <div class="tl-head">
+          <span class="tl-badge tl-badge--{{ entry.action_tone }}">{{ entry.action_label }}</span>
+          <span class="tl-time">{{ entry.created_at|date:time_format }}</span>
+          {% if entry.target_url %}<span class="tl-open-hint">查看详情</span>{% endif %}
+        </div>
+        <div class="tl-body">
+          <span class="tl-actor{% if not entry.actor %} tl-actor--system{% endif %}">{% if entry.actor %}{{ entry.actor.label }}{% else %}系统{% endif %}</span>
+          <span class="tl-summary">{{ entry.summary|highlight_activity }}</span>
+        </div>
+        {% if entry.note %}
+          <div class="tl-note">
+            <span class="tl-note-label">进展说明</span>
+            <div class="tl-note-text">{{ entry.note|linebreaksbr }}</div>
+          </div>
+        {% endif %}
+        {% if entry.changes %}
+          <ul class="tl-changes">
+            {% for change in entry.changes %}
+              <li>
+                <span class="tl-change-field">{{ change.field }}</span>
+                <span class="tl-change-old">{{ change.old }}</span>
+                <span class="tl-change-arrow" aria-hidden="true">→</span>
+                <span class="tl-change-new">{{ change.new }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% if entry.target_url %}</a>{% else %}</div>{% endif %}
+    </li>
+  {% endfor %}
+</ul>

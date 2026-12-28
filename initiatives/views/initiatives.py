@@ -5,10 +5,11 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from initiatives.forms import InitiativeCreateForm, InitiativeForm, OwnersForm
-from initiatives.models import Attachment, Initiative, Role, TaskStatus
+from initiatives.models import Attachment, Goal, Initiative, Meeting, Role, Task, TaskStatus
 from initiatives.services.initiatives import (
     create_initiative,
     set_archived,
@@ -80,6 +81,39 @@ def initiative_list(request):
     return render(request, "initiatives/initiative_list.html", context)
 
 
+def _attach_activity_targets(activities, initiative):
+    task_ids = {activity.entity_id for activity in activities if activity.entity_type == "task"}
+    meeting_ids = {activity.entity_id for activity in activities if activity.entity_type == "meeting"}
+    goal_ids = {activity.entity_id for activity in activities if activity.entity_type == "goal"}
+    existing_tasks = (
+        set(Task.objects.filter(initiative=initiative, pk__in=task_ids).values_list("pk", flat=True))
+        if task_ids
+        else set()
+    )
+    existing_meetings = (
+        set(Meeting.objects.filter(initiative=initiative, pk__in=meeting_ids).values_list("pk", flat=True))
+        if meeting_ids
+        else set()
+    )
+    existing_goals = (
+        set(Goal.objects.filter(initiative=initiative, pk__in=goal_ids).values_list("pk", flat=True))
+        if goal_ids
+        else set()
+    )
+    for activity in activities:
+        target_url = ""
+        if activity.entity_type == "task" and activity.entity_id in existing_tasks:
+            target_url = reverse("task_detail", args=[activity.entity_id])
+        elif activity.entity_type == "meeting" and activity.entity_id in existing_meetings:
+            target_url = reverse("meeting_detail", args=[activity.entity_id])
+        elif activity.entity_type == "goal" and activity.entity_id in existing_goals:
+            target_url = f"{reverse('goal_list', args=[initiative.pk])}#goal-{activity.entity_id}"
+        elif activity.entity_type == "initiative" and activity.entity_id == initiative.pk:
+            target_url = reverse("initiative_detail", args=[initiative.pk])
+        activity.target_url = target_url
+    return activities
+
+
 @login_required
 def initiative_detail(request, pk):
     initiative = get_object_or_404(Initiative, pk=pk)
@@ -109,6 +143,10 @@ def initiative_detail(request, pk):
         .select_related("uploaded_by")
         .order_by("-uploaded_at")
     ]
+    activities = _attach_activity_targets(
+        list(initiative.activities.select_related("actor")[:10]),
+        initiative,
+    )
     context = {
         "initiative": initiative,
         "progress": initiative_progress(initiative),
@@ -116,7 +154,7 @@ def initiative_detail(request, pk):
         "stats": task_stats(initiative),
         "recent_meetings": list(initiative.meetings.select_related("host")[:3]),
         "leftover_tasks": leftover_tasks,
-        "activities": list(initiative.activities.select_related("actor")[:10]),
+        "activities": activities,
         "attachments": attachments,
         "can_upload_attachment": can_upload_attachment(user, initiative),
         "attachment_target_type": "initiative",

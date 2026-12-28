@@ -200,6 +200,15 @@ def task_drawer(request, pk):
     return_to = _safe_next(request, _param(request.GET, "next"))
     if not return_to:
         return_to = reverse("task_list", args=[initiative.pk])
+    progress_entries = list(
+        ActivityLog.objects.filter(
+            entity_type="task",
+            entity_id=task.pk,
+            action="progress_updated",
+        )
+        .select_related("actor")
+        .order_by("-created_at", "-id")[:6]
+    )
     context = {
         "task": task,
         "initiative": initiative,
@@ -212,6 +221,7 @@ def task_drawer(request, pk):
             if can_update and not can_edit
             else None
         ),
+        "progress_entries": progress_entries,
     }
     return render(request, "initiatives/_task_drawer.html", context)
 

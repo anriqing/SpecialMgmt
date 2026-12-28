@@ -148,4 +148,16 @@
       </div>
     {% endif %}
   {% endif %}
+
+  <section class="drawer-section drawer-section--history">
+    <div class="drawer-section-head">
+      <h3 class="drawer-section-title">进展记录</h3>
+      {% if progress_entries %}<span class="drawer-section-count">最近 {{ progress_entries|length }} 条</span>{% endif %}
+    </div>
+    {% if progress_entries %}
+      {% include "initiatives/_timeline.html" with entries=progress_entries time_format="m-d H:i" %}
+    {% else %}
+      <p class="empty">暂无进展记录，提交的进展说明会显示在这里。</p>
+    {% endif %}
+  </section>
 </div>

@@ -3,7 +3,7 @@ from django.test import TestCase
 from accounts.models import User
 from initiatives.models import ActivityLog, Initiative, Membership, Role, Task, TaskKind, TaskStatus
 from initiatives.services.initiatives import create_initiative, set_archived
-from initiatives.services.tasks import create_task, update_task
+from initiatives.services.tasks import create_task, update_task, update_task_progress
 
 
 class TaskDetailViewTests(TestCase):
@@ -29,8 +29,28 @@ class TaskDetailViewTests(TestCase):
         resp = self.client.get(f"/tasks/{self.task.pk}/")
         self.assertContains(resp, "任务甲")
         self.assertContains(resp, "创建")
+        self.assertContains(resp, "tl-entity")
         self.assertFalse(resp.context["can_edit"])
         self.assertTrue(resp.context["can_update"])
+
+    def test_timeline_highlights_action_entities_note_and_changes(self):
+        update_task_progress(
+            task=self.task,
+            actor=self.member,
+            status=TaskStatus.IN_PROGRESS,
+            progress=50,
+            note="完成 <b>初稿</b> 并评审",
+        )
+        self.client.force_login(self.member)
+        resp = self.client.get(f"/tasks/{self.task.pk}/")
+        self.assertContains(resp, "tl-badge--progress")
+        self.assertContains(resp, "进展更新")
+        self.assertContains(resp, '<span class="tl-entity">「任务甲」</span>')
+        self.assertContains(resp, 'class="tl-note-label">进展说明</span>')
+        self.assertContains(resp, "完成 &lt;b&gt;初稿&lt;/b&gt; 并评审")
+        self.assertNotContains(resp, "完成 <b>初稿</b> 并评审")
+        self.assertContains(resp, 'class="tl-change-field">状态</span>')
+        self.assertContains(resp, 'class="tl-change-new">50%</span>')
 
     def test_assignee_updates_progress_and_redirects(self):
         self.client.force_login(self.member)

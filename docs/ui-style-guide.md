@@ -97,7 +97,7 @@
 | 角色/优先级/类型 | `.tag` + `.tag--owner` / `.tag--member` / `.tag--admin` / `.tag--high` / `.tag--medium` / `.tag--low` / `.tag--kind` | 标签 |
 | 进度条 | `.meter` + `.meter--thick` / `.meter--ticks` / `.meter--overdue` / `.meter--muted` | 内部 `<span style="width: …%">` 只用于进度宽度 |
 | 列表行 | `.row-list` `.row-item` `.row-main` `.row-title` `.row-meta` `.row-side` | 目标、遗留事项、会议行 |
-| 时间线 | `.timeline` `.tl-item` `.tl-time` `.tl-body` `.tl-actor` `.tl-note` `.tl-changes` | 最近动态、任务时间线 |
+| 时间线 | `.timeline` `.tl-item` `.tl-badge` `.tl-head` `.tl-time` `.tl-body` `.tl-actor` `.tl-entity` `.tl-value` `.tl-note` `.tl-note-label` `.tl-changes` `.tl-change-field` `.tl-change-old` `.tl-change-new` `.tl-entry-link` `.tl-open-hint` | 任务时间线、抽屉进展记录、专项最近动态；共享 `_timeline.html` |
 | 表单 | `.field` `.mini-field` `.form-grid` `.form-actions` `.form-shell` `.help` `.field-error` | 输入框/下拉框全局已有样式 |
 | 筛选 | `.filter-bar` `.filter-grid` `.mini-field` `.filter-actions` `.check-field` | 列表页筛选栏；配合 `data-auto-filter` 自动提交 |
 | 筛选反馈 | `.filter-live-hint` `.filter-result-count` | “更改条件后自动筛选”提示与结果数量 |
@@ -224,6 +224,7 @@
 - 任务列表与专项主页的遗留事项通过 `data-task-drawer` + `data-drawer-url` 触发 `#task-drawer` 抽屉，抽屉内容由 `/tasks/<id>/drawer/` 返回的 `_task_drawer.html` 片段加载。
 - 有任务全字段编辑权限的用户在抽屉内看到完整编辑表单；仅负责人/管理员看到「更新进展」表单；其他用户看到只读信息与完整任务页入口。表单提交后通过安全的 `next` 参数返回当前列表。
 - 抽屉属性区使用 `.task-prop-grid`（编辑）或 `.task-props`（只读），进度使用 `_progress_control.html`；`static/js/app.js` 负责：状态选择为「已完成」时进度自动同步为 `100` 并只读，取消已完成后恢复可编辑。
+- 抽屉底部固定展示「进展记录」，读取该任务最近 6 条 `progress_updated` 活动，复用 `_timeline.html` 展示进展说明、状态/进度变化；所有可见角色（Owner、负责人、只读用户）都能查看，无需打开完整任务页。
 - 无 JavaScript 时标题链接仍回退到完整任务详情页。
 
 ### 7.7 目标与子目标删除
@@ -247,6 +248,15 @@
   - 用户管理：全部用户 / 本地账号 / LDAP 账号 / 启用 / 停用 / 管理员。
 - 任务列表除类型、状态、负责人、关键字、排序、逾期/临期外，支持按所属目标筛选（`?goal=<id>` 或 `?goal=none`）；专项主页目标进度百分比与目标页子目标数量链接到该目标的任务列表。
 - 目标页子目标标题、会议详情遗留事项标题同样通过 `data-task-drawer` 打开任务更新抽屉。
+
+### 7.9 时间线与最近动态
+
+- 任务详情时间线、抽屉进展记录、专项主页最近动态统一使用 `initiatives/_timeline.html`，通过 `time_format` 控制时间显示。
+- 每条动态包含动作徽标 `.tl-badge--<tone>`（进展更新、更新、新建、会议、上传附件、删除等）、时间、操作人、摘要；`.tl-entity` 高亮摘要中「」包围的对象名称，`.tl-value` 高亮百分比与日期。
+- 进展说明使用 `.tl-note` + `.tl-note-label`（浅底 + 青绿左边线）；字段变化使用 `.tl-changes` 小卡片，旧值删除线、箭头、新值雾蓝加粗。
+- 摘要高亮由模板过滤器 `initiatives/templatetags/initiative_extras.py` 的 `highlight_activity` 生成：先转义 HTML，再包裹「…」与数值，禁止直接拼接未转义日志内容。
+- 专项主页最近动态支持整条点击跳转：任务→任务详情、会议→会议详情、目标→目标页对应锚点 `#goal-<id>`、专项→专项主页；目标已删除或目标对象不存在时不生成链接，仅保留文字。
+- 可点击动态使用 `.tl-entry-link` 包裹动作徽标、摘要、说明与变更，悬停显示浅底并展示 `.tl-open-hint`「查看详情」；不可点击时使用 `.tl-entry` 保持一致间距。
 
 ## 8. 特殊范围
 

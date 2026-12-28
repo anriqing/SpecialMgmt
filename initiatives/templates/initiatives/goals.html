@@ -40,7 +40,7 @@
 
 {% if rows %}
   {% for item in rows %}
-    <section class="sheet goal-card">
+    <section class="sheet goal-card" id="goal-{{ item.goal.pk }}">
       <div class="goal-head">
         <div>
           <h2 class="goal-title">{{ item.goal.title }}</h2>

@@ -1,6 +1,8 @@
 from django.test import TestCase
+from django.utils import timezone
 from accounts.models import User
-from initiatives.models import Initiative, Membership, Role, TaskKind
+from initiatives.models import Goal, Initiative, Meeting, Membership, Role, TaskKind
+from initiatives.services.history import log_activity
 from initiatives.services.initiatives import create_initiative, set_archived
 from initiatives.services.members import add_member
 from initiatives.services.tasks import create_task
@@ -121,3 +123,35 @@ class InitiativeViewTests(TestCase):
 
         resp = self.client.get("/?q=不存在的关键字")
         self.assertContains(resp, "暂无符合条件的专项")
+
+    def test_recent_activities_link_to_existing_targets_and_skip_deleted(self):
+        goal = Goal.objects.create(initiative=self.init, title="目标甲", created_by=self.owner)
+        meeting = Meeting.objects.create(
+            initiative=self.init,
+            title="例会",
+            held_at=timezone.now(),
+            conclusions="结论",
+            created_by=self.owner,
+        )
+        task = create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="动态任务")
+        deleted_task = create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="已删除任务")
+        log_activity(initiative=self.init, actor=self.owner, entity=task, action="updated", summary="更新任务「动态任务」")
+        log_activity(initiative=self.init, actor=self.owner, entity=goal, action="goal_updated", summary="更新目标「目标甲」")
+        log_activity(initiative=self.init, actor=self.owner, entity=meeting, action="meeting_updated", summary="更新会议「例会」")
+        log_activity(initiative=self.init, actor=self.owner, entity=deleted_task, action="updated", summary="更新任务「已删除任务」")
+        deleted_task_id = deleted_task.pk
+        deleted_task.delete()
+
+        self.client.force_login(self.owner)
+        resp = self.client.get(f"/initiatives/{self.init.pk}/")
+        self.assertContains(resp, f'href="/tasks/{task.pk}/"')
+        self.assertContains(resp, f'href="/meetings/{meeting.pk}/"')
+        self.assertContains(resp, f'href="/initiatives/{self.init.pk}/goals/#goal-{goal.pk}"')
+        self.assertContains(resp, "查看详情")
+        self.assertContains(resp, "已删除任务")
+        self.assertNotContains(resp, f'href="/tasks/{deleted_task_id}/"')
+        self.assertContains(resp, "tl-badge--goal")
+        self.assertContains(resp, "tl-entity")
+
+        goals_resp = self.client.get(f"/initiatives/{self.init.pk}/goals/")
+        self.assertContains(goals_resp, f'id="goal-{goal.pk}"')

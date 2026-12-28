@@ -34,6 +34,28 @@ class Priority(models.TextChoices):
     LOW = "low", "低"
 
 
+ACTIVITY_ACTION_META = {
+    "progress_updated": ("进展更新", "progress"),
+    "created": ("新建", "created"),
+    "updated": ("更新", "updated"),
+    "assigned": ("指派", "assigned"),
+    "cancelled": ("取消", "danger"),
+    "deleted": ("删除", "danger"),
+    "goal_created": ("新建目标", "goal"),
+    "goal_updated": ("更新目标", "goal"),
+    "goal_deleted": ("删除目标", "danger"),
+    "meeting_created": ("新建会议", "meeting"),
+    "meeting_updated": ("更新会议", "meeting"),
+    "attachment_added": ("上传附件", "attachment"),
+    "attachment_removed": ("移除附件", "attachment"),
+    "member_added": ("添加成员", "member"),
+    "member_removed": ("移除成员", "member"),
+    "owner_changed": ("变更角色", "member"),
+    "archived": ("归档", "neutral"),
+    "unarchived": ("取消归档", "neutral"),
+}
+
+
 def attachment_upload_to(instance, filename):
     safe_name = get_valid_filename(os.path.basename(filename.replace("\\", "/")))
     return f"attachments/{datetime.now():%Y/%m}/{uuid.uuid4().hex}_{safe_name}"
@@ -211,3 +233,11 @@ class ActivityLog(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+    @property
+    def action_label(self) -> str:
+        return ACTIVITY_ACTION_META.get(self.action, ("动态", "neutral"))[0]
+
+    @property
+    def action_tone(self) -> str:
+        return ACTIVITY_ACTION_META.get(self.action, ("动态", "neutral"))[1]

@@ -223,17 +223,7 @@
     <section class="sheet">
       <div class="sheet-head"><h2 class="sheet-title">最近动态</h2></div>
       {% if activities %}
-        <ul class="timeline">
-          {% for activity in activities %}
-            <li class="tl-item">
-              <div class="tl-time">{{ activity.created_at|date:"m-d H:i" }}</div>
-              <div class="tl-body">
-                <span class="tl-actor">{% if activity.actor %}{{ activity.actor.label }}{% else %}系统{% endif %}</span>
-                {{ activity.summary }}
-              </div>
-            </li>
-          {% endfor %}
-        </ul>
+        {% include "initiatives/_timeline.html" with entries=activities time_format="m-d H:i" %}
       {% else %}
         <p class="empty">暂无动态</p>
       {% endif %}

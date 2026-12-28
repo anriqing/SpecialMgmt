@@ -123,27 +123,7 @@
     <section class="sheet">
       <div class="sheet-head"><h2 class="sheet-title">时间线</h2></div>
       {% if timeline %}
-        <ul class="timeline">
-          {% for entry in timeline %}
-            <li class="tl-item">
-              <div class="tl-time">{{ entry.created_at|date:"Y-m-d H:i" }}</div>
-              <div class="tl-body">
-                <span class="tl-actor">{% if entry.actor %}{{ entry.actor.label }}{% else %}系统{% endif %}</span>
-                {{ entry.summary }}
-              </div>
-              {% if entry.note %}
-                <div class="tl-note">{{ entry.note|linebreaksbr }}</div>
-              {% endif %}
-              {% if entry.changes %}
-                <ul class="tl-changes">
-                  {% for change in entry.changes %}
-                    <li>{{ change.field }}：{{ change.old }} → {{ change.new }}</li>
-                  {% endfor %}
-                </ul>
-              {% endif %}
-            </li>
-          {% endfor %}
-        </ul>
+        {% include "initiatives/_timeline.html" with entries=timeline time_format="Y-m-d H:i" %}
       {% else %}
         <p class="empty">暂无动态</p>
       {% endif %}

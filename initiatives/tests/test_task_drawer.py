@@ -6,7 +6,7 @@ from django.utils import timezone
 from accounts.models import User
 from initiatives.models import Meeting, Membership, Role, TaskKind, TaskStatus
 from initiatives.services.initiatives import create_initiative
-from initiatives.services.tasks import create_task
+from initiatives.services.tasks import create_task, update_task_progress
 
 
 class TaskDrawerAndReturnFlowTests(TestCase):
@@ -66,8 +66,28 @@ class TaskDrawerAndReturnFlowTests(TestCase):
         self.assertContains(resp, "data-progress-control")
         self.assertContains(resp, f'action="/tasks/{self.task.pk}/edit/"')
         self.assertContains(resp, f'name="next" value="{next_url}"')
+        self.assertContains(resp, "进展记录")
+        self.assertContains(resp, "暂无进展记录")
         self.assertTrue(resp.context["can_edit"])
         self.assertIsNotNone(resp.context["edit_form"])
+
+    def test_drawer_shows_progress_history_for_owner_assignee_and_outsider(self):
+        update_task_progress(
+            task=self.task,
+            actor=self.member,
+            status=TaskStatus.IN_PROGRESS,
+            progress=55,
+            note="已完成首轮走查并同步问题清单",
+        )
+        for user in (self.owner, self.member, self.outsider):
+            self.client.force_login(user)
+            resp = self.client.get(f"/tasks/{self.task.pk}/drawer/")
+            self.assertContains(resp, "进展记录")
+            self.assertContains(resp, "已完成首轮走查并同步问题清单")
+            self.assertContains(resp, "进展更新")
+            self.assertContains(resp, "tl-badge--progress")
+            self.assertContains(resp, "tl-note-label")
+            self.assertContains(resp, "tl-entity")
 
     def test_assignee_drawer_renders_progress_form_only(self):
         self.client.force_login(self.member)
