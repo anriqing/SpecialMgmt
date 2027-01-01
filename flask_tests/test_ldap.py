@@ -193,3 +193,77 @@ def test_add_ldap_user_rejects_collision_missing_blank_errors_and_disabled(
     monkeypatch.setitem(migrated_app.config, "LDAP_ENABLED", False)
     with pytest.raises(ValidationError, match="LDAP 未启用"):
         add_ldap_user("alice", searcher=lambda username: dict(ATTRS))
+
+
+def test_ldap_required_group_is_enforced(db_session, migrated_app, monkeypatch):
+    import sys
+    import types
+
+    from flask_app.services.accounts import _ldap_authenticate
+
+    class FakeConnection:
+        def __init__(self, state):
+            self.state = state
+
+        def set_option(self, *args):
+            pass
+
+        def simple_bind_s(self, dn, password=None):
+            if dn == self.state["service_dn"] and password == "svc":
+                return
+            if dn == self.state["user_dn"] and password == "pw":
+                return
+            raise RuntimeError("invalid credentials")
+
+        def search_s(self, base, scope, filter_str, attrs=None):
+            if base == self.state["base"]:
+                return [(self.state["user_dn"], dict(self.state["attrs"]))]
+            if base == self.state["group_dn"]:
+                self.state["group_filters"].append(filter_str)
+                if self.state["member"]:
+                    return [(self.state["group_dn"], {"cn": [b"grp"]})]
+                return []
+            return []
+
+        def unbind_s(self):
+            pass
+
+    state = {
+        "base": "ou=people,dc=x",
+        "service_dn": "cn=svc,dc=x",
+        "user_dn": "cn=alice,ou=people,dc=x",
+        "group_dn": "cn=specialmgmt,dc=x",
+        "attrs": dict(ATTRS),
+        "member": False,
+        "group_filters": [],
+    }
+    fake_ldap = types.ModuleType("ldap")
+    fake_ldap.SCOPE_SUBTREE = 2
+    fake_ldap.SCOPE_BASE = 0
+    fake_ldap.OPT_REFERRALS = 8
+    fake_ldap.initialize = lambda uri: FakeConnection(state)
+    fake_filter = types.ModuleType("ldap.filter")
+    fake_filter.escape_filter_chars = lambda value: value.replace("(", "\\28").replace(")", "\\29")
+    fake_ldap.filter = fake_filter
+    monkeypatch.setitem(sys.modules, "ldap", fake_ldap)
+    monkeypatch.setitem(sys.modules, "ldap.filter", fake_filter)
+
+    monkeypatch.setitem(migrated_app.config, "LDAP_ENABLED", True)
+    monkeypatch.setitem(migrated_app.config, "LDAP_SERVER_URI", "ldap://fake")
+    monkeypatch.setitem(migrated_app.config, "LDAP_BIND_DN", "cn=svc,dc=x")
+    monkeypatch.setitem(migrated_app.config, "LDAP_BIND_PASSWORD", "svc")
+    monkeypatch.setitem(migrated_app.config, "LDAP_USER_SEARCH_BASE", state["base"])
+    monkeypatch.setitem(migrated_app.config, "LDAP_REQUIRED_GROUP", state["group_dn"])
+
+    assert _ldap_authenticate("alice", "pw") is None
+    assert authenticate_ldap("alice", "pw") is None
+    assert state["group_filters"], "group membership query should be issued"
+    assert any(state["user_dn"] in f for f in state["group_filters"])
+
+    state["member"] = True
+    user = authenticate_ldap("alice", "pw")
+    assert user is not None and user.username == "alice" and user.is_ldap
+
+    monkeypatch.setitem(migrated_app.config, "LDAP_REQUIRED_GROUP", "")
+    state["member"] = False
+    assert _ldap_authenticate("alice", "pw") is not None

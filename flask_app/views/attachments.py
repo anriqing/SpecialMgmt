@@ -104,16 +104,18 @@ def attachment_preview(pk):
     if not attachment.is_image or attachment.mime_type not in PREVIEW_MIME_TYPES:
         abort(404)
     relative = attachment.file
+    using_thumbnail = False
     if request.args.get("size") != "full" and attachment.thumbnail:
         thumb_path = _attachment_path(attachment.thumbnail)
         if thumb_path.is_file():
             relative = attachment.thumbnail
+            using_thumbnail = True
     path = _attachment_path(relative)
     if not path.is_file():
         abort(404)
     response = send_file(
         path,
-        mimetype=attachment.mime_type,
+        mimetype="image/png" if using_thumbnail else attachment.mime_type,
         as_attachment=False,
         download_name=attachment.original_name,
         max_age=0,

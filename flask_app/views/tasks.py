@@ -61,7 +61,13 @@ def _param(params, key) -> str:
 
 def _safe_next(request_obj, candidate: str) -> str:
     candidate = (candidate or "").strip()
-    if not candidate or not candidate.startswith("/") or candidate.startswith("//"):
+    if (
+        not candidate
+        or not candidate.startswith("/")
+        or candidate.startswith("//")
+        or "\\" in candidate
+        or "%5c" in candidate.lower()
+    ):
         return ""
     parsed = urlsplit(candidate)
     if parsed.scheme or parsed.netloc:

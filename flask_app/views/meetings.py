@@ -1,11 +1,14 @@
 """Meeting minutes list, detail, create and edit routes."""
 
+from datetime import timezone
+
 from flask import Blueprint, flash, redirect, render_template, request
 from flask_login import current_user, login_required
 from sqlalchemy import func, or_, select
 
 from flask_app.errors import ValidationError
 from flask_app.extensions import db
+from flask_app.filters import SHANGHAI
 from flask_app.forms import MeetingForm, parse_leftover_rows
 from flask_app.models import Initiative, Meeting, Task, TaskKind, User
 from flask_app.services.attachments import attachment_items_for_target
@@ -19,6 +22,22 @@ from flask_app.views.utils import first_form_error, get_or_404
 meetings_bp = Blueprint("meetings", __name__)
 
 
+def _local_naive_to_utc_naive(value):
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=SHANGHAI)
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _utc_naive_to_local_naive(value):
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(SHANGHAI).replace(tzinfo=None)
+
+
 def _form_fields(form) -> dict:
     host = db.session.get(User, form.host.data) if form.host.data else None
     attendees = [
@@ -28,7 +47,7 @@ def _form_fields(form) -> dict:
     ]
     return {
         "title": form.title.data or "",
-        "held_at": form.held_at.data,
+        "held_at": _local_naive_to_utc_naive(form.held_at.data),
         "location": form.location.data or "",
         "host": host,
         "attendees": attendees,
@@ -218,9 +237,9 @@ def meeting_edit(pk):
             flash(form_error, "error")
     else:
         form = MeetingForm(
-            initial={
+            data={
                 "title": meeting.title,
-                "held_at": meeting.held_at,
+                "held_at": _utc_naive_to_local_naive(meeting.held_at),
                 "location": meeting.location,
                 "host": meeting.host_id,
                 "attendees": [user.id for user in meeting.attendees],

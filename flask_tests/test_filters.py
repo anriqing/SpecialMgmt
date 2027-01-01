@@ -27,3 +27,17 @@ def test_relative_time_buckets():
     old = now - timedelta(days=400)
     assert relative_time(old) == old.astimezone().strftime("%Y-%m-%d %H:%M") or len(relative_time(old)) >= 10
     assert relative_time(None) == ""
+
+
+def test_datefmt_accepts_django_format_codes_and_shanghai_timezone():
+    from datetime import date
+
+    from flask_app.filters import datefmt
+
+    utc_naive = datetime(2026, 12, 1, 1, 30)
+    assert datefmt(utc_naive, "Y-m-d H:i") == "2026-12-01 09:30"
+    assert datefmt(utc_naive, "Y-m-d") == "2026-12-01"
+    assert datefmt(utc_naive, "m-d") == "12-01"
+    assert datefmt(utc_naive, "%Y.%m.%d") == "2026.12.01"
+    assert datefmt(date(2026, 12, 1), "Y-m-d") == "2026-12-01"
+    assert datefmt(None, "Y-m-d") == ""

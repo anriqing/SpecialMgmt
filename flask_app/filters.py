@@ -58,6 +58,37 @@ def relative_time(value, now=None):
     return local.strftime("%Y-%m-%d %H:%M")
 
 
+_DJANGO_DATE_TOKENS = {
+    "Y": "%Y",
+    "y": "%y",
+    "m": "%m",
+    "n": "%m",
+    "d": "%d",
+    "j": "%d",
+    "H": "%H",
+    "G": "%H",
+    "h": "%I",
+    "g": "%I",
+    "i": "%M",
+    "s": "%S",
+    "F": "%B",
+    "M": "%b",
+    "l": "%A",
+    "D": "%a",
+    "T": "%H:%M:%S",
+    "O": "%z",
+    "Z": "%Z",
+}
+
+
+def _strftime_format(fmt: str) -> str:
+    if not fmt:
+        return "%Y-%m-%d %H:%M"
+    if "%" in fmt:
+        return fmt
+    return "".join(_DJANGO_DATE_TOKENS.get(char, char) for char in fmt)
+
+
 def datefmt(value, fmt="%Y-%m-%d %H:%M"):
     if value is None:
         return ""
@@ -65,7 +96,7 @@ def datefmt(value, fmt="%Y-%m-%d %H:%M"):
         if value.tzinfo is None:
             value = value.replace(tzinfo=timezone.utc)
         value = value.astimezone(SHANGHAI)
-    return value.strftime(fmt)
+    return value.strftime(_strftime_format(fmt))
 
 
 def register_filters(app):

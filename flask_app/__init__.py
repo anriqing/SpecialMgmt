@@ -84,45 +84,38 @@ def create_app(config_object=None) -> Flask:
 
     register_cli(app)
 
+    def _error_response(code, message):
+        from flask import jsonify, render_template, request
+
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return jsonify({"ok": False, "error": message}), code
+        return render_template("errors/error.html", code=code, message=message), code
+
     @app.errorhandler(PermissionError)
     def handle_permission_error(exc):
-        from flask import render_template
-
-        return render_template(
-            "errors/error.html", code=403, message=str(exc) or "无权访问"
-        ), 403
+        return _error_response(403, str(exc) or "无权访问")
 
     @app.errorhandler(ValidationError)
     def handle_validation_error(exc):
-        from flask import render_template
-
-        return render_template(
-            "errors/error.html", code=400, message=exc.message or "请求无效"
-        ), 400
+        return _error_response(400, exc.message or "请求无效")
 
     @app.errorhandler(403)
     def handle_403(exc):
-        from flask import render_template
-
-        return render_template(
-            "errors/error.html", code=403, message="无权访问该页面"
-        ), 403
+        return _error_response(403, "无权访问该页面")
 
     @app.errorhandler(404)
     def handle_404(exc):
-        from flask import render_template
-
-        return render_template(
-            "errors/error.html", code=404, message="页面不存在或已被移除"
-        ), 404
+        return _error_response(404, "页面不存在或已被移除")
 
     @app.errorhandler(500)
     def handle_500(exc):
-        from flask import render_template
-
         db.session.rollback()
-        return render_template(
-            "errors/error.html", code=500, message="服务器内部错误，请稍后重试"
-        ), 500
+        return _error_response(500, "服务器内部错误，请稍后重试")
+
+    from flask_wtf.csrf import CSRFError
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(exc):
+        return _error_response(400, "表单校验失败，请刷新页面后重试")
 
     return app

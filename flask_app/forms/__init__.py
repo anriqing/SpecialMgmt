@@ -292,7 +292,12 @@ class MeetingForm(BaseForm):
             Length(max=200, message="会议主题不能超过 200 个字符"),
         ],
     )
-    held_at = FlexibleDateTimeField("会议时间", validators=[DataRequired(message="请填写会议时间")], render_kw={"type": "datetime-local"})
+    held_at = FlexibleDateTimeField(
+        "会议时间",
+        format="%Y-%m-%dT%H:%M",
+        validators=[DataRequired(message="请填写会议时间")],
+        render_kw={"type": "datetime-local"},
+    )
     location = StringField("地点", validators=[Length(max=200, message="会议地点不能超过 200 个字符")])
     host = SelectField("主持人", coerce=int, validators=[Optional()])
     attendees = SelectMultipleField("参会人", coerce=int, validators=[Optional()])

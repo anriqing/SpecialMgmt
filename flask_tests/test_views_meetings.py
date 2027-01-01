@@ -218,3 +218,43 @@ def test_meeting_attachment_upload_and_delete(db_session, client):
     assert client.get(f"/attachments/{attachment.id}/preview/").status_code == 200
     resp = client.post(f"/attachments/{attachment.id}/delete/", follow_redirects=True)
     assert "附件已移除" in resp.get_data(as_text=True)
+
+
+def test_meeting_edit_prefills_every_field_uses_local_timezone_and_keeps_leftover_due_date(
+    db_session, client
+):
+    from datetime import datetime
+
+    w = _world(db_session)
+    _login(client, "owner")
+    resp = client.post(f"/initiatives/{w['initiative'].id}/meetings/new/", data=_post(w))
+    assert resp.status_code == 302
+    meeting = db_session.scalar(db.select(Meeting).where(Meeting.title == "启动会"))
+    assert meeting.held_at == datetime(2026, 12, 1, 1, 30)
+    leftover = db_session.scalar(db.select(Task).where(Task.meeting_id == meeting.id))
+
+    detail = client.get(f"/meetings/{meeting.id}/").get_data(as_text=True)
+    assert "2026-12-01 09:30" in detail
+    assert "Y-m-d" not in detail
+
+    edit = client.get(f"/meetings/{meeting.id}/edit/").get_data(as_text=True)
+    assert 'value="启动会"' in edit
+    assert 'value="2026-12-01T09:30"' in edit
+    assert "3楼" in edit
+    assert "正文" in edit
+    assert "结论1" in edit
+    assert 'value="2027-01-10"' in edit
+    assert "Y-m-d" not in edit
+
+    data = _post(w, conclusions="结论2")
+    data["leftover_id"] = [str(leftover.id)]
+    data["leftover_title"] = [leftover.title]
+    data["leftover_description"] = [""]
+    data["leftover_assignee"] = [""]
+    data["leftover_due_date"] = ["2027-01-10"]
+    resp = client.post(f"/meetings/{meeting.id}/edit/", data=data)
+    assert resp.status_code == 302
+    db_session.refresh(leftover)
+    assert leftover.due_date.isoformat() == "2027-01-10"
+    db_session.refresh(meeting)
+    assert meeting.held_at == datetime(2026, 12, 1, 1, 30)

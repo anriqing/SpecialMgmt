@@ -166,3 +166,31 @@ def test_invalid_image_post_shows_error_and_does_not_save(db_session, client):
     db_session.refresh(w["task"])
     assert w["task"].progress == 0
     assert db_session.scalar(db.select(Attachment)) is None
+
+
+def test_jpeg_thumbnail_preview_serves_png_mime_and_initiative_upload_form(db_session, client):
+    w = _world(db_session)
+    _login(client, "owner")
+    detail = client.get(f"/initiatives/{w['initiative'].id}/").get_data(as_text=True)
+    assert f'action="/attachments/initiative/{w["initiative"].id}/upload/"' in detail
+
+    jpg = BytesIO()
+    Image.new("RGB", (240, 160), (40, 80, 120)).save(jpg, format="JPEG")
+    jpg.seek(0)
+    resp = client.post(
+        f"/attachments/initiative/{w['initiative'].id}/upload/",
+        data={"file": (jpg, "专项照片.jpg", "image/jpeg")},
+        content_type="multipart/form-data",
+    )
+    assert resp.status_code == 302
+    assert resp.headers["Location"] == f"/initiatives/{w['initiative'].id}/"
+    attachment = db_session.scalar(
+        db.select(Attachment).where(Attachment.original_name == "专项照片.jpg")
+    )
+    assert attachment is not None and attachment.is_image is True
+    thumb = client.get(f"/attachments/{attachment.id}/preview/")
+    assert thumb.status_code == 200
+    assert thumb.mimetype == "image/png"
+    full = client.get(f"/attachments/{attachment.id}/preview/?size=full")
+    assert full.status_code == 200
+    assert full.mimetype == "image/jpeg"

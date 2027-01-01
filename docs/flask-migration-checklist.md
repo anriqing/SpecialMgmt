@@ -1,8 +1,8 @@
 # Flask 迁移功能对等验收清单
 
-- 验收日期：2027-01-01
+- 验收日期：2027-01-01（最终审查修复后全量复跑 211 passed）
 - 代码基线：Task 1–16 Flask 迁移提交（`flask_app/`、`flask_tests/`），旧 Django 代码保留用于回滚对照。
-- 自动化结果：`./.venv/Scripts/python.exe -m pytest flask_tests -q` → **198 passed**；`python -m compileall flask_app` → 通过；`node --check static/js/app.js` → 通过。
+- 自动化结果：`./.venv/Scripts/python.exe -m pytest flask_tests -q` → **211 passed**；`python -m compileall flask_app` → 通过；`node --check static/js/app.js` → 通过。
 - 浏览器验收：Flask dev server 在临时 SQLite/媒体目录 + `seed-performance-demo` 数据上验证；1440×900 与 1920×1080 抽查；控制台无错误、页面无横向溢出。
 
 ## 1. 功能对等清单

@@ -170,6 +170,25 @@ def _ldap_search_user(username: str):
     return None
 
 
+def _ldap_in_required_group(conn, user_dn: str, ldap_module) -> bool:
+    group_dn = (current_app.config.get("LDAP_REQUIRED_GROUP") or "").strip()
+    if not group_dn:
+        return True
+    from ldap.filter import escape_filter_chars
+
+    try:
+        results = conn.search_s(
+            group_dn,
+            ldap_module.SCOPE_BASE,
+            f"(member={escape_filter_chars(user_dn)})",
+            ["cn"],
+        )
+    except Exception:
+        logger.exception("LDAP 必需组检查失败：user_dn=%s group=%s", user_dn, group_dn)
+        return False
+    return any(bool(entry_dn) for entry_dn, _attrs in results)
+
+
 def _ldap_authenticate(username: str, password: str):
     import ldap
     from ldap.filter import escape_filter_chars
@@ -190,24 +209,33 @@ def _ldap_authenticate(username: str, password: str):
             filter_str,
             _attr_names(),
         )
+        for dn, attrs in results:
+            if attrs is None:
+                continue
+            user_conn = ldap.initialize(current_app.config["LDAP_SERVER_URI"])
+            try:
+                user_conn.set_option(ldap.OPT_REFERRALS, 0)
+                user_conn.simple_bind_s(dn, password)
+            except Exception:
+                try:
+                    user_conn.unbind_s()
+                except Exception:
+                    pass
+                continue
+            try:
+                user_conn.unbind_s()
+            except Exception:
+                pass
+            if not _ldap_in_required_group(conn, dn, ldap):
+                logger.warning("LDAP 登录被拒绝：用户 %s 不属于必需组", username)
+                return None
+            return attrs
+        return None
     finally:
         try:
             conn.unbind_s()
         except Exception:
             pass
-    for dn, attrs in results:
-        if attrs is None:
-            continue
-        user_conn = ldap.initialize(current_app.config["LDAP_SERVER_URI"])
-        try:
-            user_conn.set_option(ldap.OPT_REFERRALS, 0)
-            user_conn.simple_bind_s(dn, password)
-        except Exception:
-            user_conn.unbind_s()
-            continue
-        user_conn.unbind_s()
-        return attrs
-    return None
 
 
 def _apply_ldap_fields(user, fields):

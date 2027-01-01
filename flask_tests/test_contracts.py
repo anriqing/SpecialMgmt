@@ -489,3 +489,51 @@ def test_html_escaping_and_safe_next_redirects(db_session, client):
     assert resp.status_code == 302
     assert "evil.example" not in resp.headers["Location"]
     assert resp.headers["Location"] == "/"
+
+
+def test_ajax_errors_return_json_for_csrf_and_404(tmp_path):
+    from flask_app import create_app
+
+    app = create_app(
+        {
+            "TESTING": True,
+            "WTF_CSRF_ENABLED": True,
+            "SQLITE_PATH": str(tmp_path / "csrf.sqlite3"),
+            "MEDIA_ROOT": str(tmp_path / "media"),
+            "SECRET_KEY": "csrf-test",
+        }
+    )
+    client = app.test_client()
+    resp = client.post(
+        "/tasks/1/progress/",
+        data={"status": "in_progress", "progress": "10"},
+        headers={"X-Requested-With": "XMLHttpRequest"},
+    )
+    assert resp.status_code == 400
+    payload = resp.get_json()
+    assert payload["ok"] is False and payload["error"]
+    resp = client.get(
+        "/definitely-not-a-page/",
+        headers={"X-Requested-With": "XMLHttpRequest"},
+    )
+    assert resp.status_code == 404
+    payload = resp.get_json()
+    assert payload["ok"] is False and payload["error"]
+
+
+def test_backslash_safe_next_is_rejected_for_task_redirects(db_session, client):
+    w = _world(db_session)
+    task = w["task"]
+    _login(client, "member")
+    resp = client.post(
+        f"/tasks/{task.id}/progress/",
+        data={
+            "status": "in_progress",
+            "progress": 45,
+            "note": "backslash next",
+            "next": "/\\evil.example/steal",
+        },
+    )
+    assert resp.status_code == 302
+    assert "evil.example" not in resp.headers["Location"]
+    assert resp.headers["Location"] == f"/tasks/{task.id}/"

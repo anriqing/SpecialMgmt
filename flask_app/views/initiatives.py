@@ -199,6 +199,8 @@ def initiative_detail(pk):
         attachment_images=[item for item in attachments if item["is_image"]],
         attachment_files=[item for item in attachments if not item["is_image"]],
         attachment_group=f"initiative-{initiative.id}",
+        attachment_target_type="initiative",
+        attachment_target_id=initiative.id,
         can_upload_attachment=can_upload_attachment(user, initiative),
         can_edit=can_edit_initiative(user, initiative),
         is_admin=is_system_admin(user),

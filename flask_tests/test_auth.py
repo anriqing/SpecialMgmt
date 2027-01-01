@@ -83,3 +83,26 @@ def test_logout_and_protected_redirect(db_session, client):
     assert resp.headers["Location"] == "/login/"
     with client.session_transaction() as session:
         assert "_user_id" not in session
+
+
+def test_deactivated_user_session_is_rejected_on_next_request(db_session, client):
+    user = create_user("alice", password="pw12345!")
+    assert client.post("/login/", data={"username": "alice", "password": "pw12345!"}).status_code == 302
+    assert client.get("/my-tasks/").status_code == 200
+    user.is_active = False
+    db_session.commit()
+    resp = client.get("/my-tasks/")
+    assert resp.status_code == 302
+    assert "/login/" in resp.headers["Location"]
+
+
+def test_backslash_next_is_rejected(db_session, client):
+    create_user("alice", password="pw12345!")
+    for candidate in ("/\\evil.example", "\\\\evil.example", "/%5Cevil.example"):
+        resp = client.post(
+            "/login/",
+            data={"username": "alice", "password": "pw12345!", "next": candidate},
+        )
+        assert resp.status_code == 302
+        assert "evil.example" not in resp.headers["Location"], candidate
+        client.post("/logout/")
