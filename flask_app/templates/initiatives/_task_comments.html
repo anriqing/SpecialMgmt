@@ -1,0 +1,60 @@
+<section class="sheet comments-sheet" data-comments-panel>
+  <div class="sheet-head">
+    <h2 class="sheet-title">讨论 <span class="task-group-count">{{ comment_count }} 条</span></h2>
+    {% if watchers %}<div class="comments-watchers"><span class="comments-watchers__label">关注者</span>{% for watcher in watchers %}<span class="tag tag--member">{{ watcher.label }}</span>{% endfor %}</div>{% endif %}
+  </div>
+  <form method="post" action="/tasks/{{ task.id }}/comments/add/" enctype="multipart/form-data" class="comment-form" data-comment-form novalidate>
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ comment_return_to }}">
+    <input type="hidden" name="parent" value="" data-comment-parent>
+    <div class="comment-reply-bar" data-comment-reply-bar hidden><span data-comment-reply-label></span><button type="button" class="link-button" data-comment-reply-cancel>取消回复</button></div>
+    <label class="sr-only" for="comment_content_{{ task.id }}">评论内容</label>
+    <textarea name="content" id="comment_content_{{ task.id }}" rows="3" placeholder="写下评论或回复，支持 @提及成员…" data-comment-input data-mention-input required></textarea>
+    {% if comment_mention_users %}
+      <div class="mention-bar"><span class="mention-bar__label">提及成员</span><div class="mention-bar__list">{% for mention_user in comment_mention_users %}<button type="button" class="chip-toggle mention-chip" data-mention-insert data-mention-token="{{ mention_user.token }}" title="提及 {{ mention_user.label }}">@{{ mention_user.label }}</button>{% endfor %}</div></div>
+    {% endif %}
+    <div class="comment-images-field">
+      <div class="image-uploader" data-image-uploader data-max-images="6">
+        <label class="image-uploader__button" for="comment_images_{{ comment_scope|default('page') }}_{{ task.id }}">添加图片</label>
+        <input type="file" name="images" id="comment_images_{{ comment_scope|default('page') }}_{{ task.id }}" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-image-input>
+        <span class="image-uploader__hint">最多 6 张，单张最大 5 MB；支持拖拽或粘贴截图</span>
+        <div class="image-uploader__previews" data-image-previews hidden></div>
+        <div class="field-error" data-image-error hidden></div>
+      </div>
+    </div>
+    <div class="field-error" data-comment-error hidden></div>
+    <div class="comment-form__actions"><button type="submit" class="btn btn--primary btn--sm" data-comment-submit>发表评论</button></div>
+  </form>
+  {% if comment_threads %}
+    <ol class="comment-list">
+      {% for comment in comment_threads %}
+        <li class="comment-item" data-comment-id="{{ comment.id }}">
+          <div class="comment-head">
+            <span class="avatar avatar--xs" aria-hidden="true">{% if comment.author %}{{ comment.author.label[:1] }}{% else %}?{% endif %}</span>
+            <span class="comment-author">{% if comment.author %}{{ comment.author.label }}{% else %}已删除用户{% endif %}</span>
+            <span class="comment-time" title="{{ comment.created_at|datefmt('Y-m-d H:i') }}">{{ comment.created_at|relative_time }}</span>
+            <button type="button" class="link-button" data-comment-reply data-comment-id="{{ comment.id }}" data-comment-author="{% if comment.author %}{{ comment.author.label }}{% else %}成员{% endif %}">回复</button>
+          </div>
+          <div class="comment-content">{{ comment.content|highlight_mentions }}</div>
+          {% if comment.reply_items %}
+            <ol class="comment-replies">
+              {% for reply in comment.reply_items %}
+                <li class="comment-item comment-item--reply" data-comment-id="{{ reply.id }}">
+                  <div class="comment-head">
+                    <span class="avatar avatar--xs" aria-hidden="true">{% if reply.author %}{{ reply.author.label[:1] }}{% else %}?{% endif %}</span>
+                    <span class="comment-author">{% if reply.author %}{{ reply.author.label }}{% else %}已删除用户{% endif %}</span>
+                    <span class="comment-time" title="{{ reply.created_at|datefmt('Y-m-d H:i') }}">{{ reply.created_at|relative_time }}</span>
+                    <button type="button" class="link-button" data-comment-reply data-comment-id="{{ reply.id }}" data-comment-author="{% if reply.author %}{{ reply.author.label }}{% else %}成员{% endif %}">回复</button>
+                  </div>
+                  <div class="comment-content">{{ reply.content|highlight_mentions }}</div>
+                </li>
+              {% endfor %}
+            </ol>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="empty">暂无评论，写下第一条讨论或 @提及成员。</p>
+  {% endif %}
+</section>

@@ -1,0 +1,21 @@
+<div class="my-task">
+  <div class="my-task-head">
+    <div>
+      <a class="my-task-title" href="/tasks/{{ t.id }}/">{{ t.title }}</a>
+      <div class="my-task-sub">
+        <span class="stamp stamp--{{ t.status }}">{{ t.status_label }}</span>
+        <span>所属专项：{{ t.initiative.name }}</span>
+        <span class="{% if t.is_overdue %}is-danger{% elif t.is_upcoming %}is-warning{% endif %}">截止日期：{% if t.due_date %}{{ t.due_date|datefmt('Y-m-d') }}{% else %}—{% endif %}</span>
+        <span>进度 {{ t.progress }}%</span>
+      </div>
+    </div>
+  </div>
+  <form method="post" action="/tasks/{{ t.id }}/progress/" class="progress-inline">
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="my">
+    <div class="mini-field"><label for="{{ t.progress_form.status.id }}">状态</label>{{ t.progress_form.status() }}</div>
+    <div class="mini-field"><label for="{{ t.progress_form.progress.id }}">进度（%）</label>{{ t.progress_form.progress() }}</div>
+    <div class="mini-field"><label for="{{ t.progress_form.note.id }}">进展说明</label>{{ t.progress_form.note() }}</div>
+    <button type="submit" class="btn btn--primary btn--sm">提交进展</button>
+  </form>
+</div>

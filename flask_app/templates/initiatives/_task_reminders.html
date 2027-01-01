@@ -1,0 +1,53 @@
+<section class="sheet reminder-sheet" data-reminder-panel>
+  <div class="sheet-head"><h2 class="sheet-title">任务提醒</h2></div>
+  {% if reminder_items %}
+    <ul class="reminder-list">
+      {% for item in reminder_items %}
+        <li class="reminder-item{% if item['is_sent'] %} is-sent{% endif %}">
+          <div class="reminder-item__main">
+            <span class="reminder-item__label">{{ item['label'] }}{% if item['is_default'] %}<span class="tag tag--kind">默认</span>{% endif %}</span>
+            <span class="reminder-item__time">{% if item['scheduled_at'] %}{{ item['scheduled_at']|datefmt('Y-m-d H:i') }}{% else %}未设置截止日期，无法计算{% endif %}</span>
+          </div>
+          <div class="reminder-item__side">
+            {% if item['is_sent'] %}
+              <span class="stamp stamp--done">已发送</span>
+            {% elif item['is_default'] %}
+              <span class="stamp stamp--not_started">默认</span>
+            {% elif can_manage_reminders %}
+              <form method="post" action="/tasks/{{ task.id }}/reminders/{{ item['reminder'].id }}/delete/" class="inline-form" data-reminder-form>
+                <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ return_to }}">
+                <button type="submit" class="btn btn--ghost btn--sm">移除</button>
+              </form>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">暂无提醒。{% if not task.due_date %}设置截止日期后可添加“截止前”提醒。{% endif %}</p>
+  {% endif %}
+  {% if can_manage_reminders %}
+    <div class="reminder-add">
+      {% if reminder_presets %}
+        <form method="post" action="/tasks/{{ task.id }}/reminders/add/" class="reminder-presets" data-reminder-form>
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ return_to }}">
+          <span class="reminder-add__label">快捷添加</span>
+          <div class="reminder-preset-list">
+            {% for preset in reminder_presets %}<button type="submit" name="preset" value="{{ preset['key'] }}" class="chip-toggle reminder-preset">{{ preset['label'] }}</button>{% endfor %}
+          </div>
+        </form>
+      {% endif %}
+      <form method="post" action="/tasks/{{ task.id }}/reminders/add/" class="reminder-custom" data-reminder-form>
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ return_to }}">
+        <label for="reminder_at_{{ task.id }}" class="reminder-add__label">指定时间</label>
+        <input type="datetime-local" name="remind_at" id="reminder_at_{{ task.id }}" min="{{ reminder_min_at }}" required>
+        <button type="submit" class="btn btn--outline btn--sm">添加提醒</button>
+      </form>
+    </div>
+  {% endif %}
+  <span class="drawer-feedback reminder-feedback" data-reminder-feedback role="status"></span>
+  <p class="reminder-note">{{ reminder_note }}</p>
+</section>

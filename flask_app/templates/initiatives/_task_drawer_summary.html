@@ -1,0 +1,35 @@
+<div class="drawer-summary" data-drawer-summary data-task-id="{{ task.id }}">
+  <div class="drawer-summary__head">
+    <div class="drawer-summary__title-wrap">
+      <div class="drawer-kicker">
+        <span class="tag tag--kind">{{ task.kind_label }}</span>
+        {% if task.is_overdue %}<span class="stamp stamp--overdue">已逾期</span>{% endif %}
+        {% if initiative.is_archived %}<span class="stamp stamp--cancelled">已归档</span>{% endif %}
+      </div>
+      <h2 id="task-drawer-title" class="drawer-title">{{ task.title }}</h2>
+    </div>
+    <div class="drawer-summary__actions">
+      {% if can_quick_complete %}
+        <button type="button" class="btn btn--outline btn--sm" data-quick-complete data-task-id="{{ task.id }}">标记完成</button>
+      {% endif %}
+      <button type="button" class="btn btn--outline btn--sm" data-watch-toggle data-task-id="{{ task.id }}" data-watch-url="/tasks/{{ task.id }}/watch/" data-watching="{% if is_watching %}1{% else %}0{% endif %}" aria-pressed="{% if is_watching %}true{% else %}false{% endif %}">{% if is_watching %}已关注{% else %}关注{% endif %}</button>
+      <button type="button" class="drawer-close" data-drawer-close aria-label="关闭任务抽屉">×</button>
+    </div>
+  </div>
+  <p class="drawer-sub">
+    所属专项：<a href="{{ url_for('initiatives.initiative_detail', pk=initiative.id) }}">{{ initiative.name }}</a>
+    {% if task.goal %} · 所属目标：{{ task.goal.title }}{% endif %}
+    {% if task.meeting %} · 来源会议：<a href="/meetings/{{ task.meeting.id }}/">{{ task.meeting.title }}</a>{% endif %}
+  </p>
+  <div class="drawer-summary__metrics">
+    <span class="stamp stamp--{{ task.status }}" data-summary-status>{{ task.status_label }}</span>
+    <div class="meter-row drawer-summary__progress">
+      <div class="meter{% if task.is_overdue %} meter--overdue{% endif %}">
+        <span style="width: {{ task.progress }}%" data-summary-meter></span>
+      </div>
+      <span class="meter-val" data-summary-progress>{{ task.progress }}%</span>
+    </div>
+    <span class="drawer-summary__meta">负责人：{% if task.assignee %}{{ task.assignee.label }}{% else %}未分配{% endif %}</span>
+    <span class="drawer-summary__meta{% if task.is_overdue %} is-danger{% endif %}">截止：{% if task.due_date %}{{ task.due_date|datefmt('Y-m-d') }}{% else %}—{% endif %}{% if task.is_overdue %} · 已逾期{% endif %}</span>
+  </div>
+</div>

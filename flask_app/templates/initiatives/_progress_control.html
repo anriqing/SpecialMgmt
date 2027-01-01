@@ -1,0 +1,7 @@
+<div class="progress-control" data-progress-control>
+  <input type="range" min="0" max="100" step="5" value="{{ value|default(0) }}" data-progress-range aria-label="拖动调整进度">
+  <div class="progress-number">
+    <input type="number" name="progress" id="{{ input_id }}" min="0" max="100" step="1" value="{{ value|default(0) }}" data-progress-input{% if required %} required{% endif %}>
+    <span aria-hidden="true">%</span>
+  </div>
+</div>
