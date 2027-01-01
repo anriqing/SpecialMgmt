@@ -11,14 +11,19 @@ from initiatives.services.attachments import (
     delete_attachment,
     resolve_target,
 )
+from initiatives.services.images import ALLOWED_IMAGE_FORMATS
+from initiatives.services.permissions import resolve_task_for_target
 
 
-def _target_detail_url_name(target) -> str:
+def _target_detail(target):
     if isinstance(target, Initiative):
-        return "initiative_detail"
+        return "initiative_detail", target.pk
     if isinstance(target, Meeting):
-        return "meeting_detail"
-    return "task_detail"
+        return "meeting_detail", target.pk
+    task = resolve_task_for_target(target)
+    if task is not None:
+        return "task_detail", task.pk
+    return None
 
 
 @login_required
@@ -40,7 +45,10 @@ def attachment_upload(request, target_type, object_id):
             messages.error(request, exc.messages[0])
         else:
             messages.success(request, "附件已上传")
-    return redirect(_target_detail_url_name(target), pk=target.pk)
+    destination = _target_detail(target)
+    if destination is None:
+        return redirect("initiative_list")
+    return redirect(destination[0], pk=destination[1])
 
 
 @login_required
@@ -55,14 +63,41 @@ def attachment_download(request, pk):
 
 
 @login_required
+def attachment_preview(request, pk):
+    attachment = get_object_or_404(Attachment, pk=pk)
+    allowed_mimes = set(ALLOWED_IMAGE_FORMATS.values())
+    if not attachment.is_image or attachment.mime_type not in allowed_mimes:
+        raise Http404("图片不存在")
+    use_full = request.GET.get("size") == "full"
+    if use_full:
+        field = attachment.file
+        content_type = attachment.mime_type
+    elif attachment.thumbnail and attachment.thumbnail.name:
+        field = attachment.thumbnail
+        content_type = "image/png"
+    else:
+        field = attachment.file
+        content_type = attachment.mime_type
+    if not field or not field.name or not field.storage.exists(field.name):
+        raise Http404("图片不存在")
+    response = FileResponse(
+        field.open("rb"),
+        as_attachment=False,
+        filename=attachment.original_name,
+        content_type=content_type,
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@login_required
 @require_http_methods(["POST"])
 def attachment_delete(request, pk):
     attachment = get_object_or_404(Attachment, pk=pk)
     target = attachment.target
-    url_name = _target_detail_url_name(target) if target is not None else None
-    target_pk = target.pk if target is not None else None
+    destination = _target_detail(target) if target is not None else None
     delete_attachment(actor=request.user, attachment=attachment)
     messages.success(request, "附件已移除")
-    if url_name is None:
+    if destination is None:
         return redirect("initiative_list")
-    return redirect(url_name, pk=target_pk)
+    return redirect(destination[0], pk=destination[1])

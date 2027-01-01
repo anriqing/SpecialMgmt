@@ -61,6 +61,11 @@ urlpatterns = [
         name="attachment_download",
     ),
     path(
+        "attachments/<int:pk>/preview/",
+        attachment_views.attachment_preview,
+        name="attachment_preview",
+    ),
+    path(
         "attachments/<int:pk>/delete/",
         attachment_views.attachment_delete,
         name="attachment_delete",
