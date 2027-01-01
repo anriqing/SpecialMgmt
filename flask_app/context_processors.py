@@ -11,8 +11,10 @@ _SECTION_LABELS = {
 
 
 def nav_context():
-    from flask import request
+    from flask import has_request_context, request
 
+    if not has_request_context():
+        return {"nav_section": "", "topbar_label": "专项管理"}
     path = request.path or ""
     if path == "/overview/":
         section = "overview"

@@ -19,12 +19,15 @@ from flask_app.models import (
     Meeting,
     Membership,
     Task,
+    TaskComment,
     TaskKind,
+    TaskReminder,
     TaskStatus,
     User,
 )
 from flask_app.models.common import local_today, to_local
 from flask_app.services.attachments import attachment_items_for_target
+from flask_app.services.comments import add_comment, comment_context, toggle_watcher
 from flask_app.services.exports import export_tasks_xlsx
 from flask_app.services.permissions import (
     can_edit_initiative,
@@ -32,7 +35,13 @@ from flask_app.services.permissions import (
     can_update_task_progress,
     can_upload_attachment,
 )
-from flask_app.services.reminders import reminder_context
+from flask_app.services.reminders import (
+    add_reminder,
+    delete_reminder,
+    parse_reminder_datetime,
+    preset_offset_minutes,
+    reminder_context,
+)
 from flask_app.services.tasks import create_task, update_task, update_task_progress
 from flask_app.views.utils import first_form_error, get_or_404
 
@@ -394,15 +403,17 @@ def _mentionable_users(task):
     ]
 
 
-def _comment_placeholder(task, mention_users, return_to):
-    return {
-        "comment_threads": [],
-        "comment_count": 0,
-        "watchers": [],
-        "is_watching": False,
-        "comment_mention_users": mention_users,
-        "comment_return_to": return_to,
-    }
+def _apply_comment_context(context, task, mention_users, return_to, group_prefix):
+    context.update(
+        comment_context(
+            task=task,
+            user=current_user,
+            mention_users=mention_users,
+            return_to=return_to,
+        )
+    )
+    _annotate_comment_images(context["comment_threads"], group_prefix)
+    return context
 
 
 def _format_datetime(value):
@@ -448,7 +459,7 @@ def _drawer_context(task, limit):
     }
     context.update(_progress_feed_data(task, limit))
     context.update(reminder_context(task, current_user))
-    context.update(_comment_placeholder(task, mention_users, return_to))
+    _apply_comment_context(context, task, mention_users, return_to, "drawer")
     context["comment_scope"] = "drawer"
     return context
 
@@ -513,7 +524,9 @@ def task_detail(pk):
         "return_to": request.full_path.rstrip("?"),
     }
     context.update(reminder_context(task, current_user))
-    context.update(_comment_placeholder(task, mention_users, context["return_to"]))
+    _apply_comment_context(
+        context, task, mention_users, context["return_to"], "detail"
+    )
     return render_template("initiatives/task_detail.html", **context)
 
 
@@ -762,3 +775,165 @@ def my_tasks():
         filters={"q": q, "group": group},
         has_filter=bool(q or group),
     )
+
+
+def _comment_payload(task, return_to, message):
+    from flask import jsonify
+
+    mention_users = _mentionable_users(task)
+    context = {
+        "task": task,
+        "comment_mention_users": mention_users,
+        "comment_scope": "drawer",
+    }
+    _apply_comment_context(context, task, mention_users, return_to, "drawer")
+    html = render_template("initiatives/_task_comments.html", **context)
+    return jsonify(
+        {
+            "ok": True,
+            "html": html,
+            "message": message,
+            "watching": context["is_watching"],
+            "watchers_count": len(context["watchers"]),
+        }
+    )
+
+
+@tasks_bp.route("/tasks/<int:pk>/comments/add/", methods=["POST"])
+@login_required
+def task_comment_add(pk):
+    from flask import jsonify
+
+    task = get_or_404(Task, pk)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    return_to = _safe_next(request, request.form.get("next") or "") or f"/tasks/{task.id}/"
+    parent = None
+    parent_raw = (request.form.get("parent") or "").strip()
+    try:
+        if parent_raw:
+            try:
+                parent_id = int(parent_raw)
+            except ValueError:
+                raise ValidationError("回复的评论无效")
+            parent = db.session.scalar(
+                select(TaskComment).where(
+                    TaskComment.id == parent_id, TaskComment.task_id == task.id
+                )
+            )
+            if parent is None:
+                raise ValidationError("回复的评论不存在")
+        add_comment(
+            task=task,
+            actor=current_user,
+            content=request.form.get("content") or "",
+            parent=parent,
+            images=request.files.getlist("images"),
+        )
+    except (ValidationError, PermissionError) as exc:
+        error = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+        error = error or "无权上传评论图片"
+        if is_ajax:
+            return jsonify({"ok": False, "error": error}), 400
+        flash(error, "error")
+    else:
+        message = "回复已发布" if parent is not None else "评论已发布"
+        if is_ajax:
+            return _comment_payload(task, return_to, message)
+        flash(message, "success")
+    return redirect(return_to)
+
+
+@tasks_bp.route("/tasks/<int:pk>/watch/", methods=["POST"])
+@login_required
+def task_watch_toggle(pk):
+    from flask import jsonify
+
+    task = get_or_404(Task, pk)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    return_to = _safe_next(request, request.form.get("next") or "") or f"/tasks/{task.id}/"
+    watching = toggle_watcher(task=task, user=current_user)
+    message = "已关注任务" if watching else "已取消关注"
+    if is_ajax:
+        payload = _comment_payload(task, return_to, message)
+        data = payload.get_json()
+        data["watching"] = watching
+        data["watchers_count"] = len(task.watchers)
+        return jsonify(data)
+    flash(message, "success")
+    return redirect(return_to)
+
+
+def _reminder_json(task, return_to, message):
+    from flask import jsonify
+
+    context = {"task": task, "return_to": return_to}
+    context.update(reminder_context(task, current_user))
+    html = render_template("initiatives/_task_reminders.html", **context)
+    return jsonify({"ok": True, "html": html, "message": message})
+
+
+@tasks_bp.route("/tasks/<int:pk>/reminders/add/", methods=["POST"])
+@login_required
+def task_reminder_add(pk):
+    from flask import jsonify
+
+    task = get_or_404(Task, pk)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    return_to = _safe_next(request, request.form.get("next") or "") or f"/tasks/{task.id}/"
+    try:
+        preset = (request.form.get("preset") or "").strip()
+        if preset:
+            offset = preset_offset_minutes(preset)
+            if offset is None:
+                raise ValidationError("提醒选项无效")
+            add_reminder(task=task, actor=current_user, offset_minutes=offset)
+        elif request.form.get("remind_at"):
+            remind_at = parse_reminder_datetime(request.form.get("remind_at"))
+            add_reminder(task=task, actor=current_user, remind_at=remind_at)
+        else:
+            raise ValidationError("请选择提醒时间")
+    except PermissionError as exc:
+        if is_ajax:
+            return jsonify({"ok": False, "error": str(exc)}), 403
+        raise
+    except ValidationError as exc:
+        error = "; ".join(exc.messages)
+        if is_ajax:
+            return jsonify({"ok": False, "error": error}), 400
+        flash(error, "error")
+    else:
+        if is_ajax:
+            return _reminder_json(task, return_to, "提醒已添加")
+        flash("提醒已添加", "success")
+    return redirect(return_to)
+
+
+@tasks_bp.route("/tasks/<int:pk>/reminders/<int:reminder_id>/delete/", methods=["POST"])
+@login_required
+def task_reminder_delete(pk, reminder_id):
+    from flask import jsonify
+
+    task = get_or_404(Task, pk)
+    reminder = get_or_404(TaskReminder, reminder_id)
+    if reminder.task_id != task.id:
+        from flask import abort
+
+        abort(404)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    return_to = _safe_next(request, request.form.get("next") or "") or f"/tasks/{task.id}/"
+    try:
+        delete_reminder(reminder=reminder, actor=current_user)
+    except PermissionError as exc:
+        if is_ajax:
+            return jsonify({"ok": False, "error": str(exc)}), 403
+        raise
+    except ValidationError as exc:
+        error = "; ".join(exc.messages)
+        if is_ajax:
+            return jsonify({"ok": False, "error": error}), 400
+        flash(error, "error")
+    else:
+        if is_ajax:
+            return _reminder_json(task, return_to, "提醒已移除")
+        flash("提醒已移除", "success")
+    return redirect(return_to)
