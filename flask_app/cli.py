@@ -1,6 +1,8 @@
 """Flask CLI commands replacing Django management commands."""
 
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import click
 from flask import current_app
@@ -230,8 +232,100 @@ def seed_performance_demo_command(password):
     )
 
 
+@click.command("migrate-from-django")
+@click.option(
+    "--source",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, path_type=str),
+    help="Django 旧 SQLite 数据库路径（只读打开）",
+)
+@click.option("--execute", is_flag=True, help="执行导入（默认仅演练）")
+@click.option("--dry-run", is_flag=True, help="演练模式，不写入目标库")
+@click.option("--replace", is_flag=True, help="目标库非空时清空并覆盖导入")
+@click.option("--media-root", default=None, help="旧媒体文件根目录（默认使用当前 MEDIA_ROOT）")
+@click.option("--report", "report_path", default=None, help="写入 JSON 报告文件路径")
+@with_appcontext
+def migrate_from_django_command(source, execute, dry_run, replace, media_root, report_path):
+    from flask_app.migration.migrate import migrate_from_django
+
+    if execute and dry_run:
+        raise click.UsageError("--execute 与 --dry-run 不能同时使用")
+    dry = not execute
+    media = media_root or current_app.config.get("MEDIA_ROOT")
+    target_path = current_app.config.get("SQLITE_PATH")
+    report = migrate_from_django(
+        session=db.session,
+        source_path=source,
+        target_path=target_path,
+        media_root=media,
+        dry_run=dry,
+        replace=replace,
+        report_path=report_path,
+    )
+    click.echo(f"模式：{'演练（不写入目标库）' if dry else '执行导入'}")
+    click.echo(f"源库：{report['source']}")
+    click.echo(f"目标库：{report['target']}")
+    click.echo("各表行数（源 -> 目标）：")
+    for table, info in report["tables"].items():
+        target_count = report.get("target_counts", {}).get(table)
+        target_display = "—" if target_count is None else target_count
+        click.echo(f"  {table}: 源 {info['source']} -> 目标 {target_display}")
+    if report.get("replaced"):
+        click.echo("已清空目标库原有数据（--replace）")
+    if report.get("orphans"):
+        click.echo(f"外键孤儿：{len(report['orphans'])} 条")
+        for orphan in report["orphans"][:20]:
+            click.echo(
+                f"  {orphan['table']}#{orphan['row']} {orphan['field']}={orphan['value']}"
+                f" -> {orphan['missing_table']} 不存在"
+            )
+    if report.get("entity_orphans"):
+        click.echo(f"动态关联孤儿（仅提示）：{len(report['entity_orphans'])} 条")
+    media_report = report.get("media", {})
+    click.echo(
+        f"附件检查：文件 {media_report.get('files_checked', 0)} 个，"
+        f"缺失 {len(media_report.get('files_missing', []))} 个；"
+        f"缩略图 {media_report.get('thumbnails_checked', 0)} 个，"
+        f"缺失 {len(media_report.get('thumbnails_missing', []))} 个"
+    )
+    for missing in media_report.get("files_missing", [])[:20]:
+        click.echo(f"  缺少文件：{missing}")
+    for missing in media_report.get("thumbnails_missing", [])[:20]:
+        click.echo(f"  缺少缩略图：{missing}")
+    password_stats = report.get("password_hashes", {})
+    click.echo(
+        f"密码哈希：总计 {password_stats.get('total', 0)}，"
+        f"可用 {password_stats.get('usable', 0)}，"
+        f"不可用 {password_stats.get('unusable', 0)}，"
+        f"空 {password_stats.get('empty', 0)}"
+    )
+    if report.get("failures"):
+        click.echo(f"失败明细：{len(report['failures'])} 条")
+        for failure in report["failures"]:
+            click.echo(
+                f"  {failure.get('table')}#{failure.get('row')}: {failure.get('error')}"
+            )
+    if report_path:
+        path = Path(report_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        sanitized = {
+            key: value
+            for key, value in report.items()
+            if key not in ("source_rows", "content_types")
+        }
+        path.write_text(
+            json.dumps(sanitized, ensure_ascii=False, indent=2, default=str),
+            encoding="utf-8",
+        )
+        click.echo(f"报告已写入：{report_path}")
+    if not report.get("ok"):
+        raise click.ClickException("迁移未完成，请查看失败明细与报告")
+    click.echo("迁移完成" if not dry else "演练完成（未写入目标库）")
+
+
 def register_cli(app):
     app.cli.add_command(send_reminders_command)
     app.cli.add_command(sync_ldap_users_command)
     app.cli.add_command(add_ldap_user_command)
     app.cli.add_command(seed_performance_demo_command)
+    app.cli.add_command(migrate_from_django_command)
