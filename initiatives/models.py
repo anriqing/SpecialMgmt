@@ -240,6 +240,12 @@ class Task(models.Model):
         related_name="created_tasks",
         verbose_name="创建人",
     )
+    watchers = models.ManyToManyField(
+        "accounts.User",
+        blank=True,
+        related_name="watched_tasks",
+        verbose_name="关注人",
+    )
     created_at = models.DateTimeField("创建时间", auto_now_add=True)
     updated_at = models.DateTimeField("更新时间", auto_now=True)
     completed_at = models.DateTimeField("完成时间", null=True, blank=True)
@@ -305,6 +311,39 @@ class TaskReminder(models.Model):
                 name="task_reminder_has_schedule",
             )
         ]
+
+
+class TaskComment(models.Model):
+    task = models.ForeignKey(
+        Task,
+        on_delete=models.CASCADE,
+        related_name="comments",
+        verbose_name="任务",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="task_comments",
+        verbose_name="评论人",
+    )
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="replies",
+        verbose_name="回复对象",
+    )
+    content = models.TextField("评论内容")
+    created_at = models.DateTimeField("评论时间", auto_now_add=True)
+    updated_at = models.DateTimeField("更新时间", auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        verbose_name = "任务评论"
+        verbose_name_plural = "任务评论"
 
 
 class Attachment(models.Model):

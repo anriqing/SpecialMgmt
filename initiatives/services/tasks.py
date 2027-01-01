@@ -8,7 +8,12 @@ from django.utils import timezone
 from initiatives.models import Goal, Meeting, Priority, Task, TaskKind, TaskStatus
 from initiatives.services.history import human_diff, log_activity
 from initiatives.services.members import ensure_member
-from initiatives.services.notifications import send_assignment_email, send_mention_notifications
+from initiatives.services.notifications import (
+    find_mentioned_users,
+    notify_task_watchers,
+    send_assignment_email,
+    send_mention_notifications,
+)
 from initiatives.services.permissions import can_edit_initiative, can_edit_task, can_update_task_progress
 
 User = get_user_model()
@@ -285,6 +290,17 @@ def update_task(*, task, actor, **fields) -> Task:
 
     if assignee_changed and new_assignee is not None:
         send_assignment_email(task)
+    changed_labels = "、".join(change["field"] for change in changes)
+    actor_label = actor.label if actor is not None else "系统"
+    exclude_ids = {new_assignee.pk} if assignee_changed and new_assignee is not None else set()
+    notify_task_watchers(
+        task=task,
+        actor=actor,
+        subject_label="任务更新",
+        heading="关注的任务有更新",
+        intro=f"{actor_label} 更新了任务「{task.title}」：{changed_labels}",
+        exclude_user_ids=exclude_ids,
+    )
     return task
 
 
@@ -344,6 +360,19 @@ def update_task_progress(*, task, actor, status, progress, note="") -> Task:
             changes=changes,
             note=note,
         )
+    mentioned_ids = set()
     if note and note.strip():
+        mentioned = find_mentioned_users(task, note)
+        mentioned_ids = {user.pk for user in mentioned}
         send_mention_notifications(task=task, actor=actor, note=note)
+    actor_label = actor.label if actor is not None else "系统"
+    progress_text = note.strip() if note and note.strip() else "状态或进度有更新"
+    notify_task_watchers(
+        task=task,
+        actor=actor,
+        subject_label="进展更新",
+        heading="任务进展有更新",
+        intro=f"{actor_label} 更新了任务「{task.title}」的进展：\n{progress_text}",
+        exclude_user_ids=mentioned_ids,
+    )
     return task

@@ -32,6 +32,8 @@ urlpatterns = [
     path("tasks/<int:pk>/", task_views.task_detail, name="task_detail"),
     path("tasks/<int:pk>/drawer/", task_views.task_drawer, name="task_drawer"),
     path("tasks/<int:pk>/progress-feed/", task_views.task_progress_feed, name="task_progress_feed"),
+    path("tasks/<int:pk>/comments/add/", task_views.task_comment_add, name="task_comment_add"),
+    path("tasks/<int:pk>/watch/", task_views.task_watch_toggle, name="task_watch_toggle"),
     path("tasks/<int:pk>/reminders/add/", task_views.task_reminder_add, name="task_reminder_add"),
     path(
         "tasks/<int:pk>/reminders/<int:reminder_id>/delete/",

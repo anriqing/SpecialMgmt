@@ -98,9 +98,9 @@ def send_assignment_email(task) -> bool:
     return True
 
 
-def send_mention_notifications(*, task, actor, note) -> int:
-    if not settings.EMAIL_ENABLED or not note or "@" not in note:
-        return 0
+def find_mentioned_users(task, text):
+    if not text or "@" not in text:
+        return []
     candidates = {}
     memberships = Membership.objects.filter(
         initiative=task.initiative,
@@ -110,25 +110,32 @@ def send_mention_notifications(*, task, actor, note) -> int:
         candidates[membership.user_id] = membership.user
     if task.assignee_id and task.assignee and task.assignee.is_active:
         candidates[task.assignee_id] = task.assignee
-
-    actor_id = actor.pk if actor is not None else None
-    actor_label = actor.label if actor is not None else "系统"
-    sent = 0
+    mentioned = []
     for user in candidates.values():
-        if user.pk == actor_id or not user.email:
-            continue
         tokens = {f"@{user.label}", f"@{user.username}"}
         if user.display_name:
             tokens.add(f"@{user.display_name}")
-        if not any(token in note for token in tokens):
+        if any(token in text for token in tokens):
+            mentioned.append(user)
+    return mentioned
+
+
+def send_mention_notifications(*, task, actor, note, source_label="进展") -> int:
+    if not settings.EMAIL_ENABLED or not note or "@" not in note:
+        return 0
+    actor_id = actor.pk if actor is not None else None
+    actor_label = actor.label if actor is not None else "系统"
+    sent = 0
+    for user in find_mentioned_users(task, note):
+        if user.pk == actor_id or not user.email:
             continue
         try:
             subject = f"【专项任务·提及】{task.title} 提到了你"
-            intro = f"{actor_label} 在任务进展中提到了你：\n{note}"
+            intro = f"{actor_label} 在任务{source_label}中提到了你：\n{note}"
             body = (
                 f"专项：{task.initiative.name}\n"
                 f"任务：{task.title}\n"
-                f"{actor_label} 在进展说明中提到了你：\n{note}\n"
+                f"{actor_label} 在任务{source_label}中提到了你：\n{note}\n"
                 f"链接：{_task_url(task)}\n"
             )
             _send_task_email(
@@ -137,7 +144,7 @@ def send_mention_notifications(*, task, actor, note) -> int:
                 body=body,
                 recipient_email=user.email,
                 recipient_name=user.label,
-                heading="任务进展中提到了你",
+                heading=f"任务{source_label}中提到了你",
                 intro=intro,
                 badge_label="提及",
                 badge_bg="#e9f5f3",
@@ -145,6 +152,57 @@ def send_mention_notifications(*, task, actor, note) -> int:
             )
         except Exception:
             logger.exception("发送任务提及邮件失败：task=%s user=%s", task.pk, user.pk)
+            continue
+        sent += 1
+    return sent
+
+
+def notify_task_watchers(
+    *,
+    task,
+    actor,
+    subject_label,
+    heading,
+    intro,
+    badge_bg="#eaf3fa",
+    badge_fg="#1d4ed8",
+    exclude_user_ids=(),
+) -> int:
+    if not settings.EMAIL_ENABLED:
+        return 0
+    excluded = set(exclude_user_ids)
+    if actor is not None:
+        excluded.add(actor.pk)
+    watchers = (
+        task.watchers.filter(is_active=True)
+        .exclude(pk__in=excluded)
+        .exclude(email="")
+        .order_by("name", "display_name", "username")
+    )
+    sent = 0
+    subject = f"【专项任务·{subject_label}】{task.title}"
+    body = (
+        f"专项：{task.initiative.name}\n"
+        f"任务：{task.title}\n"
+        f"{intro}\n"
+        f"链接：{_task_url(task)}\n"
+    )
+    for user in watchers:
+        try:
+            _send_task_email(
+                task=task,
+                subject=subject,
+                body=body,
+                recipient_email=user.email,
+                recipient_name=user.label,
+                heading=heading,
+                intro=intro,
+                badge_label=subject_label,
+                badge_bg=badge_bg,
+                badge_fg=badge_fg,
+            )
+        except Exception:
+            logger.exception("发送任务关注人邮件失败：task=%s user=%s", task.pk, user.pk)
             continue
         sent += 1
     return sent

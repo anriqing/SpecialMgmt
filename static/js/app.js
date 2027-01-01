@@ -443,8 +443,118 @@
     });
   }
 
+  function updateWatchButtons(root, watching) {
+    root.querySelectorAll('[data-watch-toggle]').forEach(function (button) {
+      button.setAttribute('data-watching', watching ? '1' : '0');
+      button.setAttribute('aria-pressed', watching ? 'true' : 'false');
+      button.textContent = watching ? '已关注' : '关注';
+    });
+  }
+
+  function toggleTaskWatch(button) {
+    var drawer = document.getElementById('task-drawer');
+    if (!drawer) return;
+    var body = new FormData();
+    var csrf = drawer.querySelector('input[name="csrfmiddlewaretoken"]');
+    if (csrf) body.set('csrfmiddlewaretoken', csrf.value);
+    button.disabled = true;
+    fetchJson(button.getAttribute('data-watch-url'), {
+      method: 'POST',
+      body: body,
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (data) {
+      updateWatchButtons(drawer, data.watching);
+      var currentPanel = drawer.querySelector('[data-comments-panel]');
+      if (currentPanel && data.html) currentPanel.outerHTML = data.html;
+    }).catch(function () {
+      // Keep the existing watch state when the request fails.
+    }).finally(function () {
+      button.disabled = false;
+    });
+  }
+
+  function submitCommentForm(form) {
+    var drawer = document.getElementById('task-drawer');
+    if (!drawer || !form.closest('#task-drawer')) return;
+    var error = form.querySelector('[data-comment-error]');
+    if (error) {
+      error.textContent = '';
+      error.hidden = true;
+    }
+    var submitButton = form.querySelector('[data-comment-submit]');
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = '发布中…';
+    }
+    fetchJson(form.action, {
+      method: 'POST',
+      body: new FormData(form),
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (data) {
+      var currentPanel = drawer.querySelector('[data-comments-panel]');
+      if (currentPanel && data.html) currentPanel.outerHTML = data.html;
+      updateWatchButtons(drawer, data.watching);
+    }).catch(function (err) {
+      if (error) {
+        error.textContent = err.message || '评论发布失败，请重试';
+        error.hidden = false;
+      }
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = '发表评论';
+      }
+    });
+  }
+
+  function resetCommentReply(form) {
+    var parent = form.querySelector('[data-comment-parent]');
+    var bar = form.querySelector('[data-comment-reply-bar]');
+    var label = form.querySelector('[data-comment-reply-label]');
+    if (parent) parent.value = '';
+    if (bar) bar.hidden = true;
+    if (label) label.textContent = '';
+  }
+
+  function initCommentUi() {
+    document.addEventListener('click', function (event) {
+      var mention = event.target.closest('[data-mention-insert]');
+      if (mention) {
+        var form = mention.closest('form');
+        if (form && (form.matches('[data-progress-form]') || form.matches('[data-comment-form]'))) {
+          insertMention(form, mention.getAttribute('data-mention-token') || '');
+        }
+        return;
+      }
+      var reply = event.target.closest('[data-comment-reply]');
+      if (reply) {
+        var panel = reply.closest('[data-comments-panel]');
+        if (!panel) return;
+        var commentForm = panel.querySelector('[data-comment-form]');
+        if (!commentForm) return;
+        var parentInput = commentForm.querySelector('[data-comment-parent]');
+        var replyBar = commentForm.querySelector('[data-comment-reply-bar]');
+        var replyLabel = commentForm.querySelector('[data-comment-reply-label]');
+        if (parentInput) parentInput.value = reply.getAttribute('data-comment-id') || '';
+        if (replyLabel) {
+          replyLabel.textContent = '回复 ' + (reply.getAttribute('data-comment-author') || '成员') + '：';
+        }
+        if (replyBar) replyBar.hidden = false;
+        var input = commentForm.querySelector('[data-comment-input]');
+        if (input) input.focus();
+        return;
+      }
+      var cancel = event.target.closest('[data-comment-reply-cancel]');
+      if (cancel) {
+        var formToReset = cancel.closest('[data-comment-form]');
+        if (formToReset) resetCommentReply(formToReset);
+      }
+    });
+  }
+
   function insertMention(form, token) {
-    var note = form.querySelector('[data-progress-note]');
+    var note = form.querySelector('[data-mention-input], [data-progress-note]');
     if (!note) return;
     var start = typeof note.selectionStart === 'number' ? note.selectionStart : note.value.length;
     var end = typeof note.selectionEnd === 'number' ? note.selectionEnd : start;
@@ -547,10 +657,9 @@
         refreshProgressFeed(content);
         return;
       }
-      var mention = event.target.closest('[data-mention-insert]');
-      if (mention) {
-        var mentionForm = mention.closest('[data-progress-form]');
-        if (mentionForm) insertMention(mentionForm, mention.getAttribute('data-mention-token') || '');
+      var watchButton = event.target.closest('[data-watch-toggle]');
+      if (watchButton) {
+        toggleTaskWatch(watchButton);
         return;
       }
       var noteToggle = event.target.closest('[data-progress-note-toggle]');
@@ -570,6 +679,12 @@
     });
 
     dialog.addEventListener('submit', function (event) {
+      var commentForm = event.target.closest('[data-comment-form]');
+      if (commentForm && commentForm.closest('#task-drawer')) {
+        event.preventDefault();
+        submitCommentForm(commentForm);
+        return;
+      }
       var reminderForm = event.target.closest('[data-reminder-form]');
       if (reminderForm) {
         event.preventDefault();
@@ -740,5 +855,6 @@
   initTaskDrawer();
   initAutoFilterForms();
   initTimelineFilters();
+  initCommentUi();
   initGoalDialogs();
 })();

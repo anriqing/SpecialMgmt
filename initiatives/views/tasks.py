@@ -28,10 +28,12 @@ from initiatives.models import (
     Initiative,
     Membership,
     Task,
+    TaskComment,
     TaskKind,
     TaskReminder,
     TaskStatus,
 )
+from initiatives.services.comments import add_comment, comment_context, toggle_watcher
 from initiatives.services.exports import export_tasks_xlsx
 from initiatives.services.permissions import (
     can_delete_attachment,
@@ -207,6 +209,14 @@ def task_detail(request, pk):
         "return_to": request.get_full_path(),
     }
     context.update(reminder_context(task, request.user))
+    context.update(
+        comment_context(
+            task=task,
+            user=request.user,
+            mention_users=_mentionable_users(task),
+            return_to=request.get_full_path(),
+        )
+    )
     if can_edit:
         context["edit_form"] = TaskEditForm(instance=task, initiative=initiative)
     return render(request, "initiatives/task_detail.html", context)
@@ -311,6 +321,7 @@ def _drawer_context(request, task, limit: int) -> dict:
     )
     attachments = list(attachments_qs[:4])
     attachment_total = attachments_qs.count()
+    mention_users = _mentionable_users(task)
     context = {
         "task": task,
         "initiative": initiative,
@@ -326,7 +337,7 @@ def _drawer_context(request, task, limit: int) -> dict:
             if can_update
             else None
         ),
-        "mention_users": _mentionable_users(task),
+        "mention_users": mention_users,
         "attachments": attachments,
         "attachment_total": attachment_total,
         "attachment_more_count": max(0, attachment_total - len(attachments)),
@@ -335,6 +346,14 @@ def _drawer_context(request, task, limit: int) -> dict:
     }
     context.update(_progress_feed_data(task, limit))
     context.update(reminder_context(task, request.user))
+    context.update(
+        comment_context(
+            task=task,
+            user=request.user,
+            mention_users=mention_users,
+            return_to=return_to,
+        )
+    )
     return context
 
 
@@ -477,6 +496,91 @@ def task_create(request, pk):
         form = TaskCreateForm(initiative=initiative)
     context = {"form": form, "initiative": initiative}
     return render(request, "initiatives/task_form.html", context)
+
+
+def _comment_payload(request, task, return_to: str, message: str) -> dict:
+    mention_users = _mentionable_users(task)
+    context = {
+        "task": task,
+        "comment_mention_users": mention_users,
+    }
+    context.update(
+        comment_context(
+            task=task,
+            user=request.user,
+            mention_users=mention_users,
+            return_to=return_to,
+        )
+    )
+    html = render_to_string("initiatives/_task_comments.html", context, request=request)
+    return {
+        "ok": True,
+        "html": html,
+        "message": message,
+        "watching": context["is_watching"],
+        "watchers_count": len(context["watchers"]),
+    }
+
+
+def _comment_json(request, task, return_to: str, message: str) -> JsonResponse:
+    return JsonResponse(_comment_payload(request, task, return_to, message))
+
+
+@login_required
+@require_http_methods(["POST"])
+def task_comment_add(request, pk):
+    task = get_object_or_404(Task.objects.select_related("initiative"), pk=pk)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    return_to = _safe_next(request, request.POST.get("next") or "") or reverse(
+        "task_detail", args=[task.pk]
+    )
+    parent = None
+    parent_raw = (request.POST.get("parent") or "").strip()
+    try:
+        if parent_raw:
+            try:
+                parent_id = int(parent_raw)
+            except ValueError:
+                raise ValidationError("回复的评论无效")
+            parent = TaskComment.objects.filter(pk=parent_id, task=task).first()
+            if parent is None:
+                raise ValidationError("回复的评论不存在")
+        add_comment(
+            task=task,
+            actor=request.user,
+            content=request.POST.get("content") or "",
+            parent=parent,
+        )
+    except ValidationError as exc:
+        error = "; ".join(exc.messages)
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": error}, status=400)
+        messages.error(request, error)
+    else:
+        message = "回复已发布" if parent is not None else "评论已发布"
+        if is_ajax:
+            return _comment_json(request, task, return_to, message)
+        messages.success(request, message)
+    return redirect(return_to)
+
+
+@login_required
+@require_http_methods(["POST"])
+def task_watch_toggle(request, pk):
+    task = get_object_or_404(Task.objects.select_related("initiative"), pk=pk)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    return_to = _safe_next(request, request.POST.get("next") or "") or reverse(
+        "task_detail", args=[task.pk]
+    )
+    watching = toggle_watcher(task=task, user=request.user)
+    message = "已关注任务" if watching else "已取消关注"
+    if is_ajax:
+        payload = _comment_payload(request, task, return_to, message)
+        payload["watching"] = watching
+        payload["watchers_count"] = task.watchers.count()
+        return JsonResponse(payload)
+    messages.success(request, message)
+    return redirect(return_to)
 
 
 def _reminder_json(request, task, return_to: str, message: str) -> JsonResponse:

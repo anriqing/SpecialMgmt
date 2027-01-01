@@ -3371,3 +3371,24 @@ input[type="file"]::file-selector-button:hover { background: var(--surface-sunke
 .drawer-panel .reminder-sheet .sheet-title { font-size: 12.5px; }
 .drawer-panel .reminder-feedback { margin-left: 0; }
 .reminder-feedback.is-error { color: var(--err); }
+
+/* ---------- 任务评论与关注人 ---------- */
+
+.comments-sheet .sheet-head { margin-bottom: 10px; }
+.comments-watchers { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.comments-watchers__label { font-family: var(--mono); font-size: 10px; color: var(--ink-400); }
+.comment-form { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+.comment-form textarea { min-height: 72px; }
+.comment-reply-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-family: var(--mono); font-size: 10px; color: var(--info); }
+.comment-reply-bar[hidden] { display: none !important; }
+.comment-form__actions { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.comment-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.comment-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 4px; }
+.comment-author { font-size: 11.5px; font-weight: 600; color: var(--ink-900); }
+.comment-time { font-family: var(--mono); font-size: 10px; color: var(--ink-400); }
+.comment-head .link-button { margin-left: auto; }
+.comment-content { padding-left: 28px; font-size: 12px; line-height: 1.7; color: var(--ink-700); overflow-wrap: anywhere; }
+.comment-replies { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 0 28px; padding: 0 0 0 12px; border-left: 2px solid var(--line-soft); list-style: none; }
+.comment-item--reply .comment-content { padding-left: 28px; }
+.drawer-panel .comments-sheet { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.drawer-panel .comments-sheet .sheet-head { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft); }

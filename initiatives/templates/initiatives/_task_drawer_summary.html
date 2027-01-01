@@ -12,6 +12,7 @@
       {% if can_quick_complete %}
         <button type="button" class="btn btn--outline btn--sm" data-quick-complete data-task-id="{{ task.pk }}">标记完成</button>
       {% endif %}
+      <button type="button" class="btn btn--outline btn--sm" data-watch-toggle data-task-id="{{ task.pk }}" data-watch-url="{% url 'task_watch_toggle' task.pk %}" data-watching="{% if is_watching %}1{% else %}0{% endif %}" aria-pressed="{% if is_watching %}true{% else %}false{% endif %}">{% if is_watching %}已关注{% else %}关注{% endif %}</button>
       <button type="button" class="drawer-close" data-drawer-close aria-label="关闭任务抽屉">
         <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
       </button>

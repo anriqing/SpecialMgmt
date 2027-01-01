@@ -3,6 +3,7 @@
 <div class="drawer-scroll">
   <div class="tabs drawer-tabs" aria-label="任务抽屉视图">
     <button type="button" class="is-active" data-drawer-tab="progress" aria-pressed="true">进展 <span class="tab-count" data-progress-total-tab>{{ progress_total_count }}</span></button>
+    <button type="button" data-drawer-tab="comments" aria-pressed="false">讨论 <span class="tab-count">{{ comment_count }}</span></button>
     <button type="button" data-drawer-tab="info" aria-pressed="false">任务信息</button>
   </div>
 
@@ -84,6 +85,10 @@
         <a class="drawer-link" href="{% url 'task_detail' task.pk %}">打开完整任务页</a>
       </div>
     </section>
+  </div>
+
+  <div class="drawer-panel" data-drawer-panel="comments" hidden>
+    {% include "initiatives/_task_comments.html" %}
   </div>
 
   <div class="drawer-panel" data-drawer-panel="info" hidden>
