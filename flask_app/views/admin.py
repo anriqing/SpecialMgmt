@@ -3,6 +3,7 @@
 from flask import abort, redirect, request, url_for
 from flask_admin import Admin, AdminIndexView
 from flask_admin.contrib.sqla import ModelView
+from flask_admin.theme import Bootstrap4Theme
 from flask_login import current_user
 
 from flask_app.extensions import db
@@ -329,6 +330,7 @@ def init_admin(app):
         app,
         name="专项管理系统后台",
         index_view=SecureAdminIndexView(name="后台首页"),
+        theme=Bootstrap4Theme(base_template="admin/specialmgmt_base.html"),
     )
     admin.add_view(UserAdmin(User, db, name="用户", category="账号与权限", endpoint="user"))
     admin.add_view(

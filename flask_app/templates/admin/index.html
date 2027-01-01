@@ -1,0 +1,44 @@
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<div class="adm-overview">
+  <div class="adm-dash-grid">
+    {% for item in admin_view.admin.menu() %}
+      {% if item.is_category() %}
+        {% set children = item.get_children() %}
+        {% if children %}
+          <section class="sheet adm-card">
+            <div class="sheet-head">
+              <h2 class="sheet-title">{{ item.name }}</h2>
+              <span class="sheet-sub">{{ children|length }} 个模型</span>
+            </div>
+            <div class="adm-card-links">
+              {% for child in children %}
+                {% if child.is_accessible() and child.is_visible() %}
+                  <a class="adm-model-link" href="{{ child.get_url() }}">
+                    <span class="adm-model-name">{{ child.name }}</span>
+                    <span class="adm-model-hint">查看与维护</span>
+                  </a>
+                {% endif %}
+              {% endfor %}
+            </div>
+          </section>
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <section class="sheet adm-quick">
+    <div class="sheet-head">
+      <h2 class="sheet-title">快捷入口</h2>
+      <span class="sheet-sub">日常操作请优先使用业务页面</span>
+    </div>
+    <div class="adm-quick-links">
+      <a class="btn btn--outline btn--sm" href="/">返回业务系统</a>
+      <a class="btn btn--outline btn--sm" href="/manage/users/">用户管理</a>
+      <a class="btn btn--outline btn--sm" href="/manage/config/">配置管理</a>
+    </div>
+    <p class="adm-note">后台仅用于系统管理员应急查看与数据维护；直接修改核心业务数据会绕过业务流程校验、操作日志与邮件通知，请谨慎使用。</p>
+  </section>
+</div>
+{% endblock %}

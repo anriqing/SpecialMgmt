@@ -1,50 +1,955 @@
-/* SpecialMgmt staff admin overrides (Precision Instrument palette). */
-body {
-  background: #f5f8f9;
-  color: #1e2933;
-  font-family: "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", Arial, sans-serif;
-}
+/* =========================================================
+   专项管理 · Flask-Admin 后台主题（Precision Instrument）
+   令牌来自 static/css/app.css；本文件只将 Bootstrap / Flask-Admin
+   组件适配到项目视觉规范，不引入外部字体、图标或 CDN。
+   ========================================================= */
 
-.navbar-dark.bg-dark {
-  background: #ffffff !important;
-  border-bottom: 1px solid #d9e3e8;
-}
-
-.navbar-dark .navbar-brand,
-.navbar-dark .navbar-nav .nav-link {
-  color: #1e2933 !important;
-}
-
-.navbar-dark .navbar-nav .nav-link:hover {
-  color: #3f5d6f !important;
-}
-
-a {
-  color: #3f5d6f;
-}
-
-a:hover {
-  color: #2e4a5a;
-}
-
-.btn-primary {
-  background: #4f6f82;
-  border-color: #4f6f82;
-}
-
-.btn-primary:hover,
-.btn-primary:focus {
-  background: #3f5d6f;
-  border-color: #3f5d6f;
-}
-
-.table thead th {
-  color: #5f707c;
+.adm-body {
+  background: var(--paper);
+  color: var(--ink-900);
+  font-family: var(--sans);
   font-size: 12px;
+  line-height: 1.6;
+}
+
+.adm-shell {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+}
+
+.adm-main {
+  min-width: 0;
+}
+
+.adm-rail .rail-brand {
+  position: relative;
+}
+
+.adm-rail-tag {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  color: #cbd5e1;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+
+.adm-page {
+  width: 100%;
+  max-width: var(--form-max);
+}
+
+.adm-page--wide {
+  max-width: var(--page-max);
+}
+
+.adm-page-head {
+  margin-bottom: 16px;
+}
+
+.adm-page-head .page-sub {
+  max-width: 780px;
+}
+
+/* ---------- 列表页：tabs、工具条、表格、分页 ---------- */
+
+.adm-page .nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  min-height: 36px;
+}
+
+.adm-page .nav-tabs .nav-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.adm-page .nav-tabs .nav-link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-500);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 36px;
+  white-space: nowrap;
+}
+
+.adm-page .nav-tabs .nav-link:hover,
+.adm-page .nav-tabs .nav-link:focus {
+  color: var(--ink-900);
+  background: transparent;
+  border-bottom-color: var(--ink-200);
+}
+
+.adm-page .nav-tabs .nav-link.active {
+  color: var(--ink-900);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+.adm-page .nav-tabs .nav-item.ml-2 {
+  margin-left: auto !important;
+}
+
+.adm-page .nav-tabs .form-inline {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 0;
+}
+
+.adm-page .nav-tabs .form-inline .input-group {
+  display: flex;
+  flex-wrap: nowrap;
+  width: auto;
+}
+
+.adm-page .nav-tabs .form-inline .form-control {
+  width: 210px;
+  min-width: 140px;
+}
+
+.adm-page .nav-tabs .form-inline .btn {
+  flex: none;
+}
+
+.adm-page .nav-tabs .dropdown-menu {
+  top: 100%;
+}
+
+.adm-page .dropdown-menu {
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-hero);
+  font-size: 12px;
+}
+
+.adm-page .dropdown-item {
+  padding: 6px 9px;
+  border-radius: 4px;
+  color: var(--ink-700);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.adm-page .dropdown-item:hover,
+.adm-page .dropdown-item:focus {
+  background: var(--surface-sunken);
+  color: var(--ink-900);
+}
+
+.adm-page .dropdown-item.active,
+.adm-page .dropdown-item:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.adm-page .dropdown-divider {
+  margin: 4px 0;
+  border-color: var(--line-soft);
+}
+
+.adm-page .filters {
+  width: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+}
+
+.adm-page .filters td {
+  padding: 4px 6px 4px 0;
+  vertical-align: middle;
+}
+
+.adm-page #filter_form {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.adm-page #filter_form .pull-right {
+  display: flex;
+  gap: 6px;
+  float: none;
+  justify-content: flex-end;
+}
+
+.adm-page .clearfix::after {
+  display: block;
+  clear: both;
+  content: "";
+}
+
+.adm-page .table-responsive {
+  overflow-x: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.adm-page .model-list {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  border: 0;
+  background: var(--surface);
+}
+
+.adm-page .model-list thead th,
+.adm-page .model-list thead td {
+  padding: 9px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
+  color: var(--ink-300);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.adm-page .model-list thead th a {
+  color: var(--ink-500);
+  text-decoration: none;
+}
+
+.adm-page .model-list thead th a:hover {
+  color: var(--accent);
+}
+
+.adm-page .model-list tbody td {
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-700);
+  font-size: 12px;
+  line-height: 1.55;
+  vertical-align: middle;
+}
+
+.adm-page .model-list tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.adm-page .model-list tbody tr:nth-of-type(odd) {
+  background: transparent;
+}
+
+.adm-page .model-list tbody tr:hover {
+  background: var(--surface-sunken);
+  color: var(--ink-900);
+}
+
+.adm-page .model-list .list-checkbox-column,
+.adm-page .model-list .list-buttons-column {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.adm-page .model-list .list-buttons-column {
+  text-align: right;
+}
+
+.adm-page .model-list .list-buttons-column .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  border-radius: 4px;
+  color: var(--ink-400);
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+.adm-page .model-list .list-buttons-column .icon:hover {
+  background: var(--surface-sunken);
+  color: var(--accent);
+}
+
+.adm-page .model-list .list-buttons-column button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-400);
+  vertical-align: middle;
+}
+
+.adm-page .model-list .list-buttons-column button:hover {
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+.adm-page .model-list input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+.adm-page .model-list .text-center {
+  padding: 22px 12px;
+  color: var(--ink-400);
+  font-size: 12px;
+}
+
+.adm-page .pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.adm-page .pagination .page-item {
+  list-style: none;
+}
+
+.adm-page .pagination .page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-500);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.adm-page .pagination .page-link:hover {
+  border-color: var(--ink-300);
+  color: var(--ink-900);
+}
+
+.adm-page .pagination .page-item.active .page-link {
+  border-color: var(--ink-900);
+  background: var(--ink-900);
+  color: var(--surface);
+}
+
+.adm-page .pagination .page-item.disabled .page-link {
+  border-color: var(--line-soft);
+  background: var(--surface-sunken);
+  color: var(--ink-300);
+}
+
+/* ---------- 表单页 ---------- */
+
+.adm-page .admin-form {
+  margin-top: 0;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.adm-page .admin-form > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.adm-page .admin-form hr {
+  margin: 16px 0 14px;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.adm-page .admin-form .form-group {
+  margin-bottom: 12px;
+}
+
+.adm-page .admin-form .col-md-offset-2 {
+  margin-left: 0;
+}
+
+.adm-page .admin-form .col-md-10 {
+  flex: 0 0 100%;
+  max-width: 100%;
+  padding: 0;
+}
+
+.adm-page .admin-form .col-form-label {
+  display: block;
+  margin: 0 0 4px;
+  padding: 0;
+  color: var(--ink-500);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.adm-page .admin-form .col-form-label.d-block {
+  display: block;
+  margin-bottom: 4px !important;
+}
+
+.adm-page .admin-form .submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.adm-page .admin-form .form-text,
+.adm-page .admin-form small.form-text {
+  margin-top: 4px;
+  color: var(--ink-400);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.adm-page .admin-form .invalid-feedback {
+  display: block;
+  margin-top: 4px;
+  color: var(--err);
+  font-size: 11px;
+}
+
+.adm-page .admin-form .form-text.text-danger {
+  color: var(--err);
+}
+
+.adm-page .form-control,
+.adm-page input[type="text"].form-control,
+.adm-page input[type="number"].form-control,
+.adm-page input[type="email"].form-control,
+.adm-page input[type="date"].form-control,
+.adm-page input[type="datetime-local"].form-control,
+.adm-page select.form-control,
+.adm-page textarea.form-control {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-800);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.adm-page select[multiple].form-control {
+  height: auto;
+  min-height: 132px;
+  padding: 4px;
+}
+
+.adm-page textarea.form-control {
+  height: auto;
+  min-height: 120px;
+  padding: 7px 8px;
+  resize: vertical;
+}
+
+.adm-page .form-control:focus,
+.adm-page input[type="text"].form-control:focus,
+.adm-page select.form-control:focus,
+.adm-page textarea.form-control:focus {
+  border-color: var(--accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.adm-page select[multiple].form-control option:checked {
+  background: var(--ink-50);
+  color: var(--ink-900);
+}
+
+.adm-page .form-control-file {
+  display: block;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--ink-700);
+}
+
+.adm-page .input-group {
+  display: flex;
+  width: 100%;
+}
+
+.adm-page .input-group .form-control {
+  flex: 1 1 auto;
+}
+
+.adm-page .input-group-append,
+.adm-page .input-group-prepend {
+  display: flex;
+  align-items: stretch;
+}
+
+.adm-page .input-group-text {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  color: var(--ink-500);
+  font-size: 12px;
+}
+
+.adm-page .select2-container--bootstrap4 .select2-selection--single {
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  line-height: 30px;
+}
+
+.adm-page .select2-container--bootstrap4 .select2-selection--multiple {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.adm-page .select2-container--bootstrap4 .select2-selection--single .select2-selection__arrow {
+  height: 30px;
+}
+
+.adm-page .select2-container--bootstrap4 .select2-selection--single .select2-selection__rendered {
+  color: var(--ink-800);
+  font-size: 12px;
+  line-height: 30px;
+}
+
+.adm-page .select2-container--bootstrap4 .select2-selection--multiple .select2-selection__choice {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface-sunken);
+  color: var(--ink-700);
+  font-size: 11px;
+}
+
+.adm-page .select2-dropdown {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+}
+
+.adm-page .select2-container--bootstrap4 .select2-results__option[aria-selected="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.adm-page .select2-container--bootstrap4 .select2-results__option--highlighted[aria-selected] {
+  background: var(--ink-900);
+  color: var(--surface);
+}
+
+/* ---------- 按钮 ---------- */
+
+.adm-page .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: none;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.adm-page .btn:focus,
+.adm-page .btn:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.adm-page .btn.btn-primary,
+.adm-page input[type="submit"].btn-primary {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-strong) 100%);
+  color: var(--surface);
+}
+
+.adm-page .btn.btn-primary:hover,
+.adm-page .btn.btn-primary:focus {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+  color: var(--surface);
+}
+
+.adm-page .btn.btn-secondary,
+.adm-page .btn.btn-default {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink-700);
+}
+
+.adm-page .btn.btn-secondary:hover,
+.adm-page .btn.btn-default:hover,
+.adm-page .btn.btn-secondary:focus,
+.adm-page .btn.btn-default:focus {
+  border-color: var(--ink-300);
+  background: var(--surface-sunken);
+  color: var(--ink-900);
+}
+
+.adm-page .btn.btn-danger,
+.adm-page input[type="submit"].btn-danger,
+.adm-page button.btn-danger {
+  border-color: var(--err);
+  background: var(--err);
+  color: var(--surface);
+}
+
+.adm-page .btn.btn-danger:hover,
+.adm-page .btn.btn-danger:focus {
+  border-color: var(--err-ink);
+  background: var(--err-ink);
+  color: var(--surface);
+}
+
+.adm-page .admin-form a.btn.btn-danger {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink-700);
+}
+
+.adm-page .admin-form a.btn.btn-danger:hover,
+.adm-page .admin-form a.btn.btn-danger:focus {
+  border-color: var(--ink-300);
+  background: var(--surface-sunken);
+  color: var(--ink-900);
+}
+
+.adm-page .btn-link {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--info);
+  font-weight: 500;
+}
+
+.adm-page .btn-link:hover {
+  color: var(--accent);
+}
+
+.adm-page .btn-sm {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.adm-page .btn-lg {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.adm-page .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink-400);
+  text-decoration: none;
+}
+
+.adm-page .icon:hover {
+  color: var(--accent);
+}
+
+.adm-page .form-inline .btn {
+  height: 32px;
+  min-height: 32px;
+}
+
+/* ---------- 详情页表格 ---------- */
+
+.adm-page table.table {
+  margin-bottom: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+.adm-page table.table:not(.model-list) th,
+.adm-page table.table:not(.model-list) td {
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-700);
+  font-size: 12px;
+  vertical-align: top;
+}
+
+.adm-page table.table:not(.model-list) tr:last-child th,
+.adm-page table.table:not(.model-list) tr:last-child td {
+  border-bottom: 0;
+}
+
+.adm-page table.searchable tr td:first-child {
+  width: 26%;
+  min-width: 120px;
+  background: var(--surface-sunken);
+  color: var(--ink-500);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 
-.table td,
-.table th {
-  border-color: #edf2f4;
+.adm-page .fa_filter_container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: var(--ink-500);
+}
+
+.adm-page .fa_filter_container label {
+  margin: 0;
+  font-weight: 600;
+}
+
+.adm-page .fa_filter_container .form-control {
+  max-width: 260px;
+  margin-left: 0 !important;
+}
+
+/* ---------- 链接、下拉、浮层与反馈 ---------- */
+
+.adm-page a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.icon) {
+  color: var(--info);
+}
+
+.adm-page a:not(.btn):not(.nav-link):not(.dropdown-item):not(.page-link):not(.icon):hover {
+  color: var(--accent);
+}
+
+.adm-page .text-danger {
+  color: var(--err) !important;
+}
+
+.adm-page .text-muted {
+  color: var(--ink-400) !important;
+}
+
+.adm-page .alert {
+  padding: 9px 12px;
+  border: 1px solid var(--info-line);
+  border-left: 3px solid var(--info);
+  border-radius: 4px;
+  background: var(--info-soft);
+  color: var(--info-ink);
+  font-size: 12px;
+}
+
+.adm-page .alert-success {
+  border-color: var(--ok-line);
+  border-left-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+
+.adm-page .alert-danger {
+  border-color: var(--err-line);
+  border-left-color: var(--err);
+  background: var(--err-soft);
+  color: var(--err-ink);
+}
+
+.adm-page .alert-warning {
+  border-color: var(--warn-line);
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+
+.adm-page .alert .close {
+  color: inherit;
+  opacity: 0.7;
+  text-shadow: none;
+}
+
+.adm-page .modal-content {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow-hero);
+}
+
+.adm-page .modal-header,
+.adm-page .modal-footer {
+  border-color: var(--line-soft);
+}
+
+.adm-page .tooltip-inner {
+  border-radius: 4px;
+  background: var(--ink-900);
+  color: var(--surface);
+  font-size: 11px;
+}
+
+/* ---------- 后台首页概览 ---------- */
+
+.adm-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.adm-dash-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.adm-card {
+  min-width: 0;
+}
+
+.adm-card-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.adm-model-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-700) !important;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.adm-model-link:hover {
+  border-color: var(--ink-300);
+  background: var(--surface-sunken);
+  color: var(--ink-900) !important;
+}
+
+.adm-model-hint {
+  flex: none;
+  color: var(--ink-400);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.adm-model-link:hover .adm-model-hint {
+  color: var(--accent);
+}
+
+.adm-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.adm-note {
+  margin: 0;
+  color: var(--ink-400);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1100px) {
+  .adm-dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .adm-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adm-rail {
+    position: static;
+    height: auto;
+  }
+
+  .adm-page {
+    padding: 16px 16px 32px;
+  }
+
+  .adm-page .nav-tabs .nav-item.ml-2 {
+    width: 100%;
+    margin-left: 0 !important;
+  }
+
+  .adm-page .nav-tabs .form-inline {
+    width: 100%;
+  }
+
+  .adm-page .nav-tabs .form-inline .form-control {
+    width: 100%;
+  }
 }

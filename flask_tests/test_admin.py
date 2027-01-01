@@ -234,3 +234,37 @@ def test_admin_does_not_change_business_permissions(db_session, client):
     _login(client, "admin")
     # staff is not automatically an Owner of initiative business permissions
     assert client.get(f"/initiatives/{w['initiative'].id}/edit/").status_code in (200, 403)
+
+
+def test_admin_uses_precision_instrument_shell_and_new_theme(db_session, client):
+    from pathlib import Path
+
+    w = _world(db_session)
+    _login(client, "admin")
+    resp = client.get("/admin/")
+    html = resp.get_data(as_text=True)
+    for text in (
+        "adm-shell",
+        "adm-rail",
+        "adm-main",
+        "SPECIALMGMT / 后台管理",
+        "adm-page-head",
+        "adm-dash-grid",
+        "系统管理员后台",
+        "返回业务系统",
+        "css/app.css",
+        "css/flask_admin.css",
+    ):
+        assert text in html, text
+    assert "navbar-dark" not in html
+    assert "manage.py" not in html
+    task_list = client.get("/admin/task/").get_data(as_text=True)
+    assert "adm-page--wide" in task_list
+    assert "nav nav-tabs" in task_list
+    assert "adm-shell" in task_list
+    css = (Path(__file__).resolve().parent.parent / "static" / "css" / "flask_admin.css").read_text(encoding="utf-8")
+    assert "var(--accent)" in css
+    assert "var(--ink-900)" in css
+    assert "#4F6F82" not in css
+    assert "#3F5D6F" not in css
+    assert "http://" not in css and "https://" not in css
