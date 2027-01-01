@@ -280,15 +280,7 @@ def task_detail(request, pk):
         .select_related("actor")
         .order_by("-created_at", "-id")
     )
-    attachments = [
-        {"attachment": attachment, "can_delete": can_delete_attachment(request.user, attachment)}
-        for attachment in Attachment.objects.filter(
-            content_type=ContentType.objects.get_for_model(task),
-            object_id=task.pk,
-        )
-        .select_related("uploaded_by")
-        .order_by("-uploaded_at")
-    ]
+    attachments, _ = _attachment_items(request, task)
     context = {
         "task": task,
         "initiative": initiative,
@@ -299,6 +291,8 @@ def task_detail(request, pk):
         "can_edit": can_edit,
         "can_update": can_update_task_progress(request.user, task),
         "attachments": attachments,
+        "attachment_images": [item for item in attachments if item["is_image"]],
+        "attachment_files": [item for item in attachments if not item["is_image"]],
         "can_upload_attachment": can_upload_attachment(request.user, task),
         "attachment_target_type": "task",
         "attachment_target_id": task.pk,
@@ -397,6 +391,34 @@ def _format_datetime(value) -> str:
     return moment.strftime("%Y-%m-%d %H:%M")
 
 
+def _attachment_items(request, task, limit=None):
+    queryset = (
+        Attachment.objects.filter(
+            content_type=ContentType.objects.get_for_model(task),
+            object_id=task.pk,
+        )
+        .select_related("uploaded_by")
+        .order_by("-uploaded_at")
+    )
+    total = queryset.count()
+    attachments = list(queryset[:limit] if limit is not None else queryset)
+    items = []
+    for attachment in attachments:
+        is_image = attachment.is_image
+        items.append(
+            {
+                "attachment": attachment,
+                "can_delete": can_delete_attachment(request.user, attachment),
+                "is_image": is_image,
+                "preview_url": (
+                    reverse("attachment_preview", args=[attachment.pk]) if is_image else ""
+                ),
+                "download_url": reverse("attachment_download", args=[attachment.pk]),
+            }
+        )
+    return items, total
+
+
 def _drawer_context(request, task, limit: int) -> dict:
     initiative = task.initiative
     can_edit = can_edit_task(request.user, task)
@@ -407,16 +429,7 @@ def _drawer_context(request, task, limit: int) -> dict:
     )
     if not return_to:
         return_to = reverse("task_list", args=[initiative.pk])
-    attachments_qs = (
-        Attachment.objects.filter(
-            content_type=ContentType.objects.get_for_model(task),
-            object_id=task.pk,
-        )
-        .select_related("uploaded_by")
-        .order_by("-uploaded_at")
-    )
-    attachments = list(attachments_qs[:4])
-    attachment_total = attachments_qs.count()
+    attachments, attachment_total = _attachment_items(request, task, limit=4)
     mention_users = _mentionable_users(task)
     context = {
         "task": task,
@@ -435,6 +448,8 @@ def _drawer_context(request, task, limit: int) -> dict:
         ),
         "mention_users": mention_users,
         "attachments": attachments,
+        "attachment_images": [item for item in attachments if item["is_image"]],
+        "attachment_files": [item for item in attachments if not item["is_image"]],
         "attachment_total": attachment_total,
         "attachment_more_count": max(0, attachment_total - len(attachments)),
         "can_quick_complete": can_update

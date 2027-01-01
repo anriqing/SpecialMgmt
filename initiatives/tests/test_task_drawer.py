@@ -1,10 +1,16 @@
+import shutil
+import tempfile
 from datetime import date
+from io import BytesIO
 
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.utils import timezone
+from PIL import Image
 
 from accounts.models import User
 from initiatives.models import Meeting, Membership, Role, TaskKind, TaskStatus
+from initiatives.services.attachments import add_attachment
 from initiatives.services.initiatives import create_initiative
 from initiatives.services.tasks import create_task, update_task_progress
 
@@ -55,6 +61,32 @@ class TaskDrawerAndReturnFlowTests(TestCase):
         }
         data.update(overrides)
         return data
+
+    def test_drawer_shows_image_gallery_for_readonly_user_and_text_files(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        buffer = BytesIO()
+        Image.new("RGB", (20, 12), (199, 0, 11)).save(buffer, format="PNG")
+        image_att = add_attachment(
+            actor=self.owner,
+            target=self.task,
+            uploaded_file=SimpleUploadedFile("现场图.png", buffer.getvalue(), content_type="image/png"),
+        )
+        add_attachment(
+            actor=self.owner,
+            target=self.task,
+            uploaded_file=SimpleUploadedFile("记录.txt", b"hello", content_type="text/plain"),
+        )
+        self.client.force_login(self.outsider)
+        resp = self.client.get(f"/tasks/{self.task.pk}/drawer/")
+        self.assertContains(resp, 'class="attachment-gallery attachment-gallery--compact"')
+        self.assertContains(resp, "data-image-preview")
+        self.assertContains(resp, f"/attachments/{image_att.pk}/preview/")
+        self.assertContains(resp, "现场图.png")
+        self.assertContains(resp, "记录.txt")
 
     def test_owner_drawer_renders_edit_form_with_safe_next(self):
         self.client.force_login(self.owner)

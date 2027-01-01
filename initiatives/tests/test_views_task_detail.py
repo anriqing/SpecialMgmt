@@ -1,9 +1,22 @@
+import shutil
+import tempfile
 from datetime import date
-from django.test import TestCase
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from PIL import Image
 from accounts.models import User
-from initiatives.models import ActivityLog, Initiative, Membership, Role, Task, TaskKind, TaskStatus
+from initiatives.models import ActivityLog, Attachment, Initiative, Membership, Role, Task, TaskKind, TaskStatus
+from initiatives.services.attachments import add_attachment
 from initiatives.services.initiatives import create_initiative, set_archived
 from initiatives.services.tasks import create_task, update_task, update_task_progress
+
+
+def png_upload(name="截图.png"):
+    buffer = BytesIO()
+    Image.new("RGB", (24, 16), (199, 0, 11)).save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
 
 
 class TaskDetailViewTests(TestCase):
@@ -32,6 +45,28 @@ class TaskDetailViewTests(TestCase):
         self.assertContains(resp, "tl-entity")
         self.assertFalse(resp.context["can_edit"])
         self.assertTrue(resp.context["can_update"])
+
+    def test_detail_renders_image_gallery_and_lightbox_for_images_and_files(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        image_att = add_attachment(actor=self.owner, target=self.task, uploaded_file=png_upload())
+        text_att = add_attachment(
+            actor=self.owner,
+            target=self.task,
+            uploaded_file=SimpleUploadedFile("说明.txt", b"hello", content_type="text/plain"),
+        )
+        self.client.force_login(self.member)
+        resp = self.client.get(f"/tasks/{self.task.pk}/")
+        self.assertContains(resp, 'class="attachment-gallery"')
+        self.assertContains(resp, "data-image-preview")
+        self.assertContains(resp, f"/attachments/{image_att.pk}/preview/")
+        self.assertContains(resp, f"/attachments/{image_att.pk}/download/")
+        self.assertContains(resp, "说明.txt")
+        self.assertContains(resp, f"/attachments/{text_att.pk}/download/")
+        self.assertContains(resp, 'id="image-lightbox"')
 
     def test_timeline_highlights_action_entities_note_and_changes(self):
         update_task_progress(

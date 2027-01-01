@@ -185,22 +185,33 @@
         <h3 class="drawer-section-title">附件</h3>
         <span class="drawer-section-count">{{ attachment_total }} 个</span>
       </div>
-      {% if attachments %}
+      {% if attachment_images %}
+        <div class="attachment-gallery attachment-gallery--compact" data-attachment-gallery>
+          {% for a in attachment_images %}
+            <a class="attachment-tile attachment-tile--compact" href="{{ a.preview_url }}?size=full" data-image-preview data-preview-title="{{ a.attachment.original_name }}" data-download-url="{{ a.download_url }}" data-preview-group="drawer-attachments-{{ task.pk }}" title="预览 {{ a.attachment.original_name }}">
+              <img src="{{ a.preview_url }}" alt="{{ a.attachment.original_name }}" loading="lazy">
+              <span class="attachment-caption-title">{{ a.attachment.original_name }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% if attachment_files %}
         <ul class="att-list drawer-att-list">
-          {% for a in attachments %}
+          {% for a in attachment_files %}
             <li class="att-item">
               <div class="att-main">
-                <a class="att-name" href="/attachments/{{ a.attachment.pk }}/download/">{{ a.attachment.original_name }}</a>
+                <a class="att-name" href="{{ a.download_url }}">{{ a.attachment.original_name }}</a>
                 <div class="att-meta">{{ a.attachment.uploaded_by.label }} · {{ a.attachment.uploaded_at|date:"Y-m-d H:i" }}</div>
               </div>
             </li>
           {% endfor %}
         </ul>
-        {% if attachment_more_count %}
-          <p class="empty">另有 {{ attachment_more_count }} 个附件，请前往完整任务页查看。</p>
-        {% endif %}
-      {% else %}
+      {% endif %}
+      {% if not attachment_images and not attachment_files %}
         <p class="empty">暂无附件</p>
+      {% endif %}
+      {% if attachment_more_count %}
+        <p class="empty">另有 {{ attachment_more_count }} 个附件，请前往完整任务页查看。</p>
       {% endif %}
       <div class="drawer-actions drawer-actions--plain">
         <a class="drawer-link" href="{% url 'task_detail' task.pk %}">前往完整任务页查看或上传附件</a>

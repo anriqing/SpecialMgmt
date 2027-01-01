@@ -1,11 +1,32 @@
 <section class="sheet">
   <div class="sheet-head"><h2 class="sheet-title">附件</h2></div>
-  {% if attachments %}
+  {% if attachment_images %}
+    <div class="attachment-gallery" data-attachment-gallery>
+      {% for a in attachment_images %}
+        <figure class="attachment-tile">
+          <a class="attachment-thumb" href="{{ a.preview_url }}?size=full" data-image-preview data-preview-title="{{ a.attachment.original_name }}" data-download-url="{{ a.download_url }}" data-preview-group="task-attachments-{{ task.pk }}" title="预览 {{ a.attachment.original_name }}">
+            <img src="{{ a.preview_url }}" alt="{{ a.attachment.original_name }}" loading="lazy">
+          </a>
+          <figcaption class="attachment-caption">
+            <a href="{{ a.download_url }}" title="下载 {{ a.attachment.original_name }}">{{ a.attachment.original_name }}</a>
+            <span class="att-meta">{{ a.attachment.uploaded_by.label }} · {{ a.attachment.size }} 字节</span>
+          </figcaption>
+          {% if a.can_delete %}
+            <form method="post" action="/attachments/{{ a.attachment.pk }}/delete/" class="inline-form attachment-delete-form">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--danger btn--sm">移除</button>
+            </form>
+          {% endif %}
+        </figure>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% if attachment_files %}
     <ul class="att-list">
-      {% for a in attachments %}
+      {% for a in attachment_files %}
         <li class="att-item">
           <div class="att-main">
-            <a class="att-name" href="/attachments/{{ a.attachment.pk }}/download/">{{ a.attachment.original_name }}</a>
+            <a class="att-name" href="{{ a.download_url }}">{{ a.attachment.original_name }}</a>
             <div class="att-meta">{{ a.attachment.uploaded_by.label }} · {{ a.attachment.size }} 字节 · {{ a.attachment.uploaded_at|date:"Y-m-d H:i" }}</div>
           </div>
           {% if a.can_delete %}
@@ -17,7 +38,8 @@
         </li>
       {% endfor %}
     </ul>
-  {% else %}
+  {% endif %}
+  {% if not attachment_images and not attachment_files %}
     <p class="empty">暂无附件</p>
   {% endif %}
   {% if can_upload_attachment %}
