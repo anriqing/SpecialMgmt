@@ -3,6 +3,7 @@ _SECTION_LABELS = {
     "my_tasks": "我的任务",
     "initiative_create": "新建专项",
     "users": "用户管理",
+    "config": "配置管理",
     "initiatives": "专项管理",
 }
 
@@ -18,6 +19,8 @@ def nav(request):
         section = "initiative_create"
     elif path.startswith("/manage/users/"):
         section = "users"
+    elif path.startswith("/manage/config/"):
+        section = "config"
     elif path == "/" or path.startswith(("/initiatives/", "/goals/", "/tasks/", "/meetings/", "/attachments/")):
         section = "initiatives"
     else:

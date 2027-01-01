@@ -3697,3 +3697,15 @@ input[type="file"]::file-selector-button:hover { background: var(--surface-sunke
   line-height: 1;
   cursor: pointer;
 }
+
+/* ---------- 配置管理 ---------- */
+
+.config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.config-grid .field--wide { grid-column: 1 / -1; }
+.config-grid .check-field { margin-bottom: 8px; }
+.config-key { margin-left: 4px; font-family: var(--mono); font-size: 10px; font-weight: 500; color: var(--ink-400); }
+.config-clear { min-height: 24px; margin: 4px 0 0; }
+
+@media (max-width: 760px) {
+  .config-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -35,6 +35,10 @@
             <svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>
             <span>用户管理</span>
           </a>
+          <a class="rail-link{% if nav_section == 'config' %} is-active{% endif %}" href="{% url 'config_edit' %}"{% if nav_section == 'config' %} aria-current="page"{% endif %}>
+            <svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>
+            <span>配置管理</span>
+          </a>
           <a class="rail-link{% if nav_section == 'initiative_create' %} is-active{% endif %}" href="/initiatives/new/"{% if nav_section == 'initiative_create' %} aria-current="page"{% endif %}>
             <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
             <span>新建专项</span>

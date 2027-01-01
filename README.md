@@ -209,6 +209,8 @@ cron 按服务器本地时区执行，请确认服务器时区为 `Asia/Shanghai
 
 `settings.py` 使用 Python 标准库 `configparser` 从项目根目录 `config.ini` 读取配置（INI 格式，含 `[django]`、`[email]`、`[ldap]` 三个段）；文件不存在或某项留空时使用下列默认值。`config.ini.example` 是模板。`config.ini` 已列入 `.gitignore`，**不要提交到 Git**。
 
+系统管理员（`is_staff`）登录后可在侧栏「配置管理」（`/manage/config/`）页面维护下表中的**全部配置项**：表单按三个段分组，保存时校验类型与范围后写回项目根目录的 `config.ini`（保留原文件权限与未识别的配置项）；`SECRET_KEY`、`EMAIL_HOST_PASSWORD`、`LDAP_BIND_PASSWORD` 不回显，留空表示保持原值。配置在服务启动时读取，**保存后需重启服务**（`sudo systemctl restart specialmgmt`）才生效。
+
 > 从旧版 `.env` 升级：把原 `.env` 中的键值按段写入 `config.ini`（基本与数据库/附件项放 `[django]`、邮件项放 `[email]`、LDAP 项放 `[ldap]`），删除 `.env`，更新 systemd 单元去掉 `EnvironmentFile` 后执行 `sudo -u specialmgmt .venv/bin/python manage.py migrate`（新增用户「姓名」「部门」字段）。
 
 ### `[django]`
@@ -267,7 +269,7 @@ cron 按服务器本地时区执行，请确认服务器时区为 `Asia/Shanghai
 
 ## 角色与权限
 
-系统角色：**系统管理员**（`is_staff`，可使用「用户管理」与 Django 管理后台）、**专项 Owner**、**专项 Member**、**普通登录用户**（非该专项成员）。所有业务页面均需登录，越权写操作返回 403。
+系统角色：**系统管理员**（`is_staff`，可使用「用户管理」「配置管理」与 Django 管理后台）、**专项 Owner**、**专项 Member**、**普通登录用户**（非该专项成员）。所有业务页面均需登录，越权写操作返回 403。
 
 | 操作 | 系统管理员 | 专项 Owner | 专项 Member | 其他登录用户 |
 |---|---|---|---|---|
