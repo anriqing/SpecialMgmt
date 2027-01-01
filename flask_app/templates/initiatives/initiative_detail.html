@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}{{ initiative.name }} - 专项管理系统{% endblock %}
+{% block content %}
+<article class="cover">
+  <div class="cover-main">
+    <nav class="crumb" aria-label="路径">
+      <a href="{{ url_for('initiatives.initiative_list') }}">专项列表</a><span class="sep">/</span><span>{{ initiative.name }}</span>
+    </nav>
+    <h1 class="cover-title">{{ initiative.name }}</h1>
+    <div class="cover-meta">
+      {% if initiative.start_date %}<span>开始 {{ initiative.start_date|datefmt('Y.m.d') }}</span>{% endif %}
+      {% if initiative.end_date %}<span>计划完成 {{ initiative.end_date|datefmt('Y.m.d') }}</span>{% endif %}
+      {% if owners %}<span>Owner：{% for owner in owners %}{{ owner.label }}{% if not loop.last %}、{% endif %}{% endfor %}</span>{% endif %}
+    </div>
+    <div class="cover-bg">
+      {% if initiative.background %}{{ initiative.background|replace('\n', '<br>'|safe) }}{% else %}<span class="muted">暂无背景说明</span>{% endif %}
+    </div>
+  </div>
+  <aside class="cover-aside">
+    <div class="gauge{% if initiative.is_archived %} gauge--muted{% endif %}" style="--p: {% if progress is none %}0{% else %}{{ progress }}{% endif %};" role="img" aria-label="整体进度 {% if progress is none %}暂无{% else %}{{ progress }}%{% endif %}">
+      <div class="gauge-core"><div class="gauge-value"><b>{% if progress is none %}—{% else %}{{ progress }}{% endif %}</b>{% if progress is not none %}<span>%</span>{% endif %}</div><small>整体进度</small></div>
+    </div>
+    <div class="cover-state">
+      {% if initiative.is_archived %}<span class="stamp stamp--seal stamp--archived">已归档</span>{% else %}<span class="stamp stamp--seal">进行中</span>{% endif %}
+      <div class="cover-readout"><span>任务 {{ stats['total'] }}</span><span>·</span><b class="{% if stats['overdue'] %}is-danger{% endif %}">逾期 {{ stats['overdue'] }}</b></div>
+    </div>
+  </aside>
+  <div class="cover-actions">
+    {% if is_admin or role == "owner" %}
+      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.id }}/goals/">目标与子目标</a>
+      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.id }}/tasks/">任务列表</a>
+      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.id }}/meetings/">会议纪要</a>
+      <a class="btn btn--outline btn--sm" href="/initiatives/{{ initiative.id }}/members/">成员管理</a>
+      <span class="grow"></span>
+    {% endif %}
+    {% if can_edit %}<a class="btn btn--primary btn--sm" href="{{ url_for('initiatives.initiative_edit', pk=initiative.id) }}">编辑</a>{% endif %}
+    {% if is_admin %}
+      <form method="post" action="{{ url_for('initiatives.initiative_archive', pk=initiative.id) }}" class="inline-form">
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+        {% if initiative.is_archived %}
+          <input type="hidden" name="archived" value="0"><button type="submit" class="btn btn--outline btn--sm">取消归档</button>
+        {% else %}
+          <input type="hidden" name="archived" value="1"><button type="submit" class="btn btn--danger btn--sm">归档</button>
+        {% endif %}
+      </form>
+    {% endif %}
+  </div>
+</article>
+
+<div class="layout-split">
+  <div>
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">目标进度</h2><a class="sheet-link" href="/initiatives/{{ initiative.id }}/goals/">查看目标</a></div>
+      {% if goals %}
+        {% for item in goals %}
+          <div class="goal-row">
+            <div class="goal-row-head">
+              <a class="goal-name" href="/initiatives/{{ initiative.id }}/goals/">{{ item['goal'].title }}</a>
+              <a class="goal-pct" href="/initiatives/{{ initiative.id }}/tasks/?goal={{ item['goal'].id }}" title="查看该目标下的任务">{% if item['progress'] is none %}—{% else %}{{ item['progress'] }}%{% endif %}</a>
+            </div>
+            {% if item['goal'].description %}<p class="goal-desc">{{ item['goal'].description }}</p>{% endif %}
+            <div class="meter{% if item['progress'] is none %} meter--muted{% endif %}"><span style="width: {% if item['progress'] is none %}0{% else %}{{ item['progress'] }}{% endif %}%"></span></div>
+          </div>
+        {% endfor %}
+      {% else %}<p class="empty">暂无目标</p>{% endif %}
+    </section>
+
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">遗留事项</h2><a class="sheet-link" href="/initiatives/{{ initiative.id }}/tasks/">全部任务</a></div>
+      {% if leftover_tasks %}
+        <p class="drawer-tip">点击任务即可在当前页打开更新抽屉，无需跳转到任务详情页</p>
+        <ul class="row-list">
+          {% for task in leftover_tasks %}
+            <li class="row-item" data-task-row="{{ task.id }}">
+              <div class="row-main task-row-main">
+                <a class="row-title task-row-title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
+                <div class="row-meta task-row-meta">
+                  {% if task.assignee %}<span class="person"><span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label[:1] }}</span><span>{{ task.assignee.label }}</span></span>{% endif %}
+                  <span class="tag tag--kind">{{ task.kind_label }}</span>
+                  {% if task.goal %}<span title="{{ task.goal.title }}">目标：{{ task.goal.title }}</span>{% endif %}
+                  {% if task.due_date %}<span class="{% if task.is_overdue %}is-danger{% endif %}">{{ task.due_date|datefmt('Y-m-d') }}</span>{% endif %}
+                </div>
+                <div class="meter-row task-inline-meter"><div class="meter{% if task.is_overdue %} meter--overdue{% endif %}"><span style="width: {{ task.progress }}%" data-row-meter></span></div><span class="meter-val" data-row-progress>{{ task.progress }}%</span></div>
+              </div>
+              <div class="row-side">
+                <span class="stamp stamp--{{ task.status }}" data-row-status>{{ task.status_label }}</span>
+                {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
+                <button type="button" class="icon-btn" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="更新任务">编辑</button>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="empty">暂无未完成的遗留事项</p>{% endif %}
+    </section>
+
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">近期会议</h2><a class="sheet-link" href="/initiatives/{{ initiative.id }}/meetings/">全部会议</a></div>
+      {% if recent_meetings %}
+        <ul class="row-list">
+          {% for meeting in recent_meetings %}
+            <li class="row-item"><div class="row-main"><a class="row-title" href="/meetings/{{ meeting.id }}/">{{ meeting.title }}</a></div><div class="row-side"><span>{{ meeting.held_at|datefmt('Y-m-d H:i') }}</span></div></li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="empty">暂无会议</p>{% endif %}
+    </section>
+
+    {% include "initiatives/_attachments.html" %}
+  </div>
+
+  <div>
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">任务统计</h2><a class="sheet-link" href="/initiatives/{{ initiative.id }}/tasks/">查看全部任务</a></div>
+      <a class="stat-hero stat-link stat-hero-link" href="/initiatives/{{ initiative.id }}/tasks/" aria-label="查看全部 {{ stats['total'] }} 项任务"><b>{{ stats['total'] }}</b><span>项任务</span></a>
+      {% if stats['total'] %}
+        <div class="stat-bar" role="img" aria-label="任务状态分布">
+          {% if stats['not_started'] %}<i class="seg--not" style="flex: {{ stats['not_started'] }} 1 0;"></i>{% endif %}
+          {% if stats['in_progress'] %}<i class="seg--progress" style="flex: {{ stats['in_progress'] }} 1 0;"></i>{% endif %}
+          {% if stats['done'] %}<i class="seg--done" style="flex: {{ stats['done'] }} 1 0;"></i>{% endif %}
+          {% if stats['cancelled'] %}<i class="seg--cancelled" style="flex: {{ stats['cancelled'] }} 1 0;"></i>{% endif %}
+        </div>
+      {% endif %}
+      <a class="stat-row stat-link" href="/initiatives/{{ initiative.id }}/tasks/"><span class="label"><i class="dot" aria-hidden="true"></i>全部</span><span class="v">{{ stats['total'] }}</span></a>
+      <a class="stat-row stat-link" href="/initiatives/{{ initiative.id }}/tasks/?status=not_started"><span class="label"><i class="dot" aria-hidden="true"></i>未开始</span><span class="v">{{ stats['not_started'] }}</span></a>
+      <a class="stat-row stat-link" href="/initiatives/{{ initiative.id }}/tasks/?status=in_progress"><span class="label"><i class="dot dot--progress" aria-hidden="true"></i>进行中</span><span class="v">{{ stats['in_progress'] }}</span></a>
+      <a class="stat-row stat-link" href="/initiatives/{{ initiative.id }}/tasks/?status=done"><span class="label"><i class="dot dot--done" aria-hidden="true"></i>已完成</span><span class="v">{{ stats['done'] }}</span></a>
+      <a class="stat-row stat-link{% if not stats['cancelled'] %} stat-row--zero{% endif %}" href="/initiatives/{{ initiative.id }}/tasks/?status=cancelled"><span class="label"><i class="dot dot--cancelled" aria-hidden="true"></i>已取消</span><span class="v">{{ stats['cancelled'] }}</span></a>
+      <a class="stat-row stat-link{% if stats['overdue'] %} stat-row--alert{% endif %}" href="/initiatives/{{ initiative.id }}/tasks/?overdue=1"><span class="label"><i class="dot dot--danger" aria-hidden="true"></i>已逾期</span><span class="v">{{ stats['overdue'] }}</span></a>
+      <a class="stat-row stat-link" href="/initiatives/{{ initiative.id }}/tasks/?upcoming=1"><span class="label"><i class="dot dot--warning" aria-hidden="true"></i>即将到期</span><span class="v">{{ stats['upcoming'] }}</span></a>
+    </section>
+
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">Owner</h2></div>
+      {% if owners %}
+        <div class="initiative-tags">{% for owner in owners %}<span class="tag tag--owner">{{ owner.label }}</span>{% endfor %}</div>
+      {% else %}<p class="empty">暂无 Owner</p>{% endif %}
+    </section>
+
+    <section class="sheet">
+      <div class="sheet-head"><h2 class="sheet-title">最近动态</h2></div>
+      {% if activities %}
+        {% set entries = activities %}
+        {% set time_format = 'm-d H:i' %}
+        {% include "initiatives/_timeline.html" %}
+      {% else %}<p class="empty">暂无动态</p>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

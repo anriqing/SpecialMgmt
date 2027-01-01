@@ -50,13 +50,41 @@ def create_app(config_object=None) -> Flask:
 
     init_extensions(app)
     from flask_app import models  # noqa: F401  (register SQLAlchemy metadata)
+    from flask_app.context_processors import register_context_processors
+    from flask_app.errors import ValidationError
     from flask_app.views.auth import auth_bp
     from flask_app.views.config import config_bp
+    from flask_app.views.goals import goals_bp
+    from flask_app.views.initiatives import initiatives_bp
+    from flask_app.views.insights import insights_bp
+    from flask_app.views.members import members_bp
     from flask_app.views.users import users_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(config_bp)
+    app.register_blueprint(initiatives_bp)
+    app.register_blueprint(goals_bp)
+    app.register_blueprint(members_bp)
+    app.register_blueprint(insights_bp)
 
     register_filters(app)
+    register_context_processors(app)
+
+    @app.errorhandler(PermissionError)
+    def handle_permission_error(exc):
+        from flask import render_template
+
+        return render_template(
+            "errors/error.html", code=403, message=str(exc) or "无权访问"
+        ), 403
+
+    @app.errorhandler(ValidationError)
+    def handle_validation_error(exc):
+        from flask import render_template
+
+        return render_template(
+            "errors/error.html", code=400, message=exc.message or "请求无效"
+        ), 400
+
     return app

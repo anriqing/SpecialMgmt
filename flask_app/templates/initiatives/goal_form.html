@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}编辑目标 - {{ initiative.name }} - 专项管理系统{% endblock %}
+{% block content %}
+<div class="form-shell">
+  <div class="page-head">
+    <div class="page-head__main">
+      <nav class="crumb" aria-label="路径">
+        <a href="{{ url_for('initiatives.initiative_list') }}">专项列表</a><span class="sep">/</span>
+        <a href="{{ url_for('initiatives.initiative_detail', pk=initiative.id) }}">{{ initiative.name }}</a><span class="sep">/</span>
+        <a href="{{ url_for('goals.goal_list', pk=initiative.id) }}">目标与子目标</a><span class="sep">/</span><span>编辑目标</span>
+      </nav>
+      <h1 class="page-title">编辑目标</h1>
+      <p class="page-sub">{{ goal.title }}</p>
+    </div>
+  </div>
+  <div class="sheet">
+    <form method="post" novalidate>
+      <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+      {% for field in [form.title, form.description] %}
+        <div class="field">
+          <label for="{{ field.id }}">{{ field.label.text }}</label>
+          {{ field() }}
+          {% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn--primary">保存</button>
+        <a class="btn btn--outline" href="{{ url_for('goals.goal_list', pk=initiative.id) }}">取消</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

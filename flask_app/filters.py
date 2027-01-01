@@ -58,7 +58,18 @@ def relative_time(value, now=None):
     return local.strftime("%Y-%m-%d %H:%M")
 
 
+def datefmt(value, fmt="%Y-%m-%d %H:%M"):
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        value = value.astimezone(SHANGHAI)
+    return value.strftime(fmt)
+
+
 def register_filters(app):
     app.add_template_filter(highlight_activity, "highlight_activity")
     app.add_template_filter(highlight_mentions, "highlight_mentions")
     app.add_template_filter(relative_time, "relative_time")
+    app.add_template_filter(datefmt, "datefmt")
