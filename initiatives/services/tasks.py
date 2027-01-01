@@ -192,6 +192,7 @@ def update_task(*, task, actor, **fields) -> Task:
     old_assignee = task.assignee
     old_status = task.status
     old_progress = task.progress
+    old_due_date = task.due_date
     old = _task_snapshot(
         kind=task.kind,
         title=task.title,
@@ -264,6 +265,13 @@ def update_task(*, task, actor, **fields) -> Task:
 
     with transaction.atomic():
         task.save()
+        if new_due_date != old_due_date:
+            from initiatives.services.reminders import reset_relative_reminders
+
+            reset_relative_reminders(task)
+            if task.overdue_reminded_on is not None:
+                task.overdue_reminded_on = None
+                task.save(update_fields=["overdue_reminded_on"])
         if assignee_changed and new_assignee is not None:
             ensure_member(initiative=task.initiative, user=new_assignee)
         log_activity(

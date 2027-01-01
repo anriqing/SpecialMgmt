@@ -400,6 +400,49 @@
     });
   }
 
+  function submitReminderForm(form, submitter) {
+    var dialog = document.getElementById('task-drawer');
+    if (!dialog) return;
+    var panel = dialog.querySelector('[data-reminder-panel]');
+    var submitButtons = Array.prototype.slice.call(form.querySelectorAll('button[type="submit"]'));
+    submitButtons.forEach(function (button) {
+      button.disabled = true;
+    });
+    var body = new FormData(form);
+    if (submitter && submitter.name) body.append(submitter.name, submitter.value);
+    fetchJson(form.action, {
+      method: 'POST',
+      body: body,
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (data) {
+      var currentPanel = dialog.querySelector('[data-reminder-panel]');
+      if (!currentPanel) return;
+      if (data.html) {
+        currentPanel.outerHTML = data.html;
+        var freshPanel = dialog.querySelector('[data-reminder-panel]');
+        var feedback = freshPanel ? freshPanel.querySelector('[data-reminder-feedback]') : null;
+        if (feedback) {
+          feedback.textContent = data.message || '提醒已更新';
+          feedback._timer = window.setTimeout(function () {
+            feedback.textContent = '';
+          }, 2600);
+        }
+      }
+    }).catch(function (error) {
+      var feedback = dialog.querySelector('[data-reminder-feedback]');
+      if (feedback) {
+        feedback.classList.add('is-error');
+        feedback.textContent = error.message || '操作失败，请重试';
+      } else {
+        window.alert(error.message || '操作失败，请重试');
+      }
+      submitButtons.forEach(function (button) {
+        button.disabled = false;
+      });
+    });
+  }
+
   function insertMention(form, token) {
     var note = form.querySelector('[data-progress-note]');
     if (!note) return;
@@ -527,6 +570,12 @@
     });
 
     dialog.addEventListener('submit', function (event) {
+      var reminderForm = event.target.closest('[data-reminder-form]');
+      if (reminderForm) {
+        event.preventDefault();
+        submitReminderForm(reminderForm, event.submitter || null);
+        return;
+      }
       var form = event.target.closest('[data-progress-form]');
       if (!form) return;
       event.preventDefault();

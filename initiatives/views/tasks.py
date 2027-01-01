@@ -29,6 +29,7 @@ from initiatives.models import (
     Membership,
     Task,
     TaskKind,
+    TaskReminder,
     TaskStatus,
 )
 from initiatives.services.exports import export_tasks_xlsx
@@ -38,6 +39,13 @@ from initiatives.services.permissions import (
     can_edit_task,
     can_update_task_progress,
     can_upload_attachment,
+)
+from initiatives.services.reminders import (
+    add_reminder,
+    delete_reminder,
+    parse_reminder_datetime,
+    preset_offset_minutes,
+    reminder_context,
 )
 from initiatives.services.tasks import create_task, update_task, update_task_progress
 
@@ -196,7 +204,9 @@ def task_detail(request, pk):
         "can_upload_attachment": can_upload_attachment(request.user, task),
         "attachment_target_type": "task",
         "attachment_target_id": task.pk,
+        "return_to": request.get_full_path(),
     }
+    context.update(reminder_context(task, request.user))
     if can_edit:
         context["edit_form"] = TaskEditForm(instance=task, initiative=initiative)
     return render(request, "initiatives/task_detail.html", context)
@@ -324,6 +334,7 @@ def _drawer_context(request, task, limit: int) -> dict:
         and task.status not in (TaskStatus.DONE, TaskStatus.CANCELLED),
     }
     context.update(_progress_feed_data(task, limit))
+    context.update(reminder_context(task, request.user))
     return context
 
 
@@ -466,6 +477,76 @@ def task_create(request, pk):
         form = TaskCreateForm(initiative=initiative)
     context = {"form": form, "initiative": initiative}
     return render(request, "initiatives/task_form.html", context)
+
+
+def _reminder_json(request, task, return_to: str, message: str) -> JsonResponse:
+    context = {"task": task, "return_to": return_to}
+    context.update(reminder_context(task, request.user))
+    html = render_to_string("initiatives/_task_reminders.html", context, request=request)
+    return JsonResponse({"ok": True, "html": html, "message": message})
+
+
+@login_required
+@require_http_methods(["POST"])
+def task_reminder_add(request, pk):
+    task = get_object_or_404(Task.objects.select_related("initiative"), pk=pk)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    return_to = _safe_next(request, request.POST.get("next") or "") or reverse(
+        "task_detail", args=[task.pk]
+    )
+    try:
+        preset = (request.POST.get("preset") or "").strip()
+        if preset:
+            offset = preset_offset_minutes(preset)
+            if offset is None:
+                raise ValidationError("提醒选项无效")
+            add_reminder(task=task, actor=request.user, offset_minutes=offset)
+        elif request.POST.get("remind_at"):
+            remind_at = parse_reminder_datetime(request.POST.get("remind_at"))
+            add_reminder(task=task, actor=request.user, remind_at=remind_at)
+        else:
+            raise ValidationError("请选择提醒时间")
+    except PermissionDenied as exc:
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": str(exc)}, status=403)
+        raise
+    except ValidationError as exc:
+        error = "; ".join(exc.messages)
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": error}, status=400)
+        messages.error(request, error)
+    else:
+        if is_ajax:
+            return _reminder_json(request, task, return_to, "提醒已添加")
+        messages.success(request, "提醒已添加")
+    return redirect(return_to)
+
+
+@login_required
+@require_http_methods(["POST"])
+def task_reminder_delete(request, pk, reminder_id):
+    task = get_object_or_404(Task.objects.select_related("initiative"), pk=pk)
+    reminder = get_object_or_404(TaskReminder, pk=reminder_id, task=task)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    return_to = _safe_next(request, request.POST.get("next") or "") or reverse(
+        "task_detail", args=[task.pk]
+    )
+    try:
+        delete_reminder(reminder=reminder, actor=request.user)
+    except PermissionDenied as exc:
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": str(exc)}, status=403)
+        raise
+    except ValidationError as exc:
+        error = "; ".join(exc.messages)
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": error}, status=400)
+        messages.error(request, error)
+    else:
+        if is_ajax:
+            return _reminder_json(request, task, return_to, "提醒已移除")
+        messages.success(request, "提醒已移除")
+    return redirect(return_to)
 
 
 @login_required

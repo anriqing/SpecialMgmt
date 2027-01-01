@@ -17,7 +17,7 @@ SQLITE_PATH=data/db.sqlite3
 MEDIA_ROOT=media
 # 附件大小上限（MB）
 ATTACHMENT_MAX_MB=20
-# 任务到期前多少天开始提醒
+# 默认提醒：任务到期前多少天提醒一次（任务级自定义提醒在任务详情/抽屉中设置）
 REMINDER_DAYS_BEFORE=3
 
 [email]

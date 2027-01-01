@@ -243,6 +243,7 @@ class Task(models.Model):
     created_at = models.DateTimeField("创建时间", auto_now_add=True)
     updated_at = models.DateTimeField("更新时间", auto_now=True)
     completed_at = models.DateTimeField("完成时间", null=True, blank=True)
+    overdue_reminded_on = models.DateField("逾期提醒日期", null=True, blank=True)
 
     class Meta:
         verbose_name = "任务"
@@ -272,6 +273,38 @@ class Task(models.Model):
             return False
         today = timezone.localdate()
         return today <= self.due_date <= today + timedelta(days=settings.REMINDER_DAYS_BEFORE)
+
+
+class TaskReminder(models.Model):
+    task = models.ForeignKey(
+        Task,
+        on_delete=models.CASCADE,
+        related_name="reminders",
+        verbose_name="任务",
+    )
+    offset_minutes = models.PositiveIntegerField("提前分钟数", null=True, blank=True)
+    remind_at = models.DateTimeField("提醒时间", null=True, blank=True)
+    sent_at = models.DateTimeField("发送时间", null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_reminders",
+        verbose_name="创建人",
+    )
+    created_at = models.DateTimeField("创建时间", auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "任务提醒"
+        verbose_name_plural = "任务提醒"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(offset_minutes__isnull=False) | models.Q(remind_at__isnull=False),
+                name="task_reminder_has_schedule",
+            )
+        ]
 
 
 class Attachment(models.Model):

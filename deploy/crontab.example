@@ -11,8 +11,8 @@
 #   sudo chown specialmgmt:specialmgmt /var/log/specialmgmt-reminders.log /var/log/specialmgmt-ldap-sync.log
 # - crontab 中 % 有特殊含义，日期格式中的 % 必须写成 \% 。
 
-# 每天 08:30 发送临期/逾期任务提醒邮件（需 config.ini 中 EMAIL_ENABLED=true 且 SMTP 配置正确）
-30 8 * * * cd /opt/specialmgmt && .venv/bin/python manage.py send_reminders >> /var/log/specialmgmt-reminders.log 2>&1
+# 每 10 分钟检查并发送任务提醒邮件（默认提前 3 天、任务级多提醒、逾期每日提醒；需 EMAIL_ENABLED=true）
+*/10 * * * * cd /opt/specialmgmt && .venv/bin/python manage.py send_reminders >> /var/log/specialmgmt-reminders.log 2>&1
 
 # 可选：每天 07:00 从 LDAP 同步用户（仅 config.ini 中 LDAP_ENABLED=true 时生效，否则命令会提示并跳过）
 # 0 7 * * * cd /opt/specialmgmt && .venv/bin/python manage.py sync_ldap_users >> /var/log/specialmgmt-ldap-sync.log 2>&1

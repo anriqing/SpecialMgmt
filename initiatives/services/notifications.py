@@ -1,12 +1,20 @@
 import logging
-from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from initiatives.models import Membership, Role, Task, TaskStatus
+from initiatives.models import Membership, Role, Task, TaskReminder, TaskStatus
+from initiatives.services.reminders import (
+    _aware_now,
+    default_offset_minutes,
+    default_reminder_time,
+    offset_label,
+    reminder_label,
+    reminder_time,
+    task_deadline,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -142,74 +150,150 @@ def send_mention_notifications(*, task, actor, note) -> int:
     return sent
 
 
-def send_reminders(today=None) -> int:
+def _reminder_recipients(task):
+    if task.assignee is not None:
+        return [task.assignee]
+    return [
+        membership.user
+        for membership in Membership.objects.filter(
+            initiative=task.initiative, role=Role.OWNER
+        ).select_related("user")
+    ]
+
+
+def _send_reminder_mail(*, task, label, heading, intro, badge_bg, badge_fg, recipients) -> int:
+    sent = 0
+    seen = set()
+    due_text = task.due_date.isoformat() if task.due_date else "未设置"
+    body = (
+        f"专项：{task.initiative.name}\n"
+        f"任务：{task.title}\n"
+        f"截止日期：{due_text}\n"
+        f"{intro}\n"
+        f"链接：{_task_url(task)}\n"
+    )
+    for user in recipients:
+        if user is None or not user.email or user.pk in seen:
+            continue
+        seen.add(user.pk)
+        try:
+            _send_task_email(
+                task=task,
+                subject=f"【专项任务·{label}】{task.title}",
+                body=body,
+                recipient_email=user.email,
+                recipient_name=user.label,
+                heading=heading,
+                intro=intro,
+                badge_label=label,
+                badge_bg=badge_bg,
+                badge_fg=badge_fg,
+            )
+        except Exception:
+            logger.exception("发送任务提醒邮件失败：task=%s user=%s", task.pk, user.pk)
+            continue
+        sent += 1
+    return sent
+
+
+def send_reminders(now=None) -> int:
     if not settings.EMAIL_ENABLED:
         logger.info("EMAIL_ENABLED=false，跳过提醒邮件发送")
         return 0
-    if today is None:
-        today = timezone.localdate()
-    deadline = today + timedelta(days=settings.REMINDER_DAYS_BEFORE)
-    tasks = (
-        Task.objects.select_related("initiative", "assignee")
-        .filter(
-            initiative__is_archived=False,
-            due_date__isnull=False,
-            due_date__lte=deadline,
-        )
+    now = _aware_now(now)
+    today = timezone.localtime(now).date()
+    sent = 0
+    active_tasks = (
+        Task.objects.filter(initiative__is_archived=False)
         .exclude(status__in=(TaskStatus.DONE, TaskStatus.CANCELLED))
+        .select_related("initiative", "assignee")
+    )
+
+    # 1) 逾期任务：每天催办一次
+    overdue_tasks = active_tasks.filter(due_date__lt=today).exclude(overdue_reminded_on=today)
+    for task in overdue_tasks.order_by("due_date", "pk"):
+        count = _send_reminder_mail(
+            task=task,
+            label="已逾期",
+            heading="任务已逾期",
+            intro="以下任务已超过截止日期，请尽快处理。",
+            badge_bg="#fdecec",
+            badge_fg="#991b1b",
+            recipients=_reminder_recipients(task),
+        )
+        sent += count
+        if count:
+            Task.objects.filter(pk=task.pk).update(overdue_reminded_on=today)
+
+    # 2) 任务级自定义提醒（相对截止日期或指定时间），每条只发送一次
+    reminders = (
+        TaskReminder.objects.filter(task__in=active_tasks, sent_at__isnull=True)
+        .select_related("task", "task__initiative", "task__assignee")
+        .order_by("id")
+    )
+    for reminder in reminders:
+        task = reminder.task
+        if (
+            reminder.offset_minutes is not None
+            and task.due_date is not None
+            and task.due_date < today
+        ):
+            continue
+        scheduled = reminder_time(reminder)
+        if scheduled is None or scheduled > now:
+            continue
+        label = reminder_label(reminder)
+        due = task_deadline(task)
+        due_text = (
+            timezone.localtime(due).strftime("%Y-%m-%d %H:%M")
+            if due is not None
+            else "未设置"
+        )
+        count = _send_reminder_mail(
+            task=task,
+            label=label,
+            heading="任务提醒",
+            intro=f"提醒：{label}，任务截止时间为 {due_text}。",
+            badge_bg="#eaf3fa",
+            badge_fg="#1d4ed8",
+            recipients=_reminder_recipients(task),
+        )
+        sent += count
+        if count:
+            TaskReminder.objects.filter(pk=reminder.pk, sent_at__isnull=True).update(sent_at=now)
+
+    # 3) 未配置自定义提醒的任务：使用默认“截止前 N 天”提醒一次
+    tasks_with_reminders = set(
+        TaskReminder.objects.filter(task__in=active_tasks).values_list("task_id", flat=True)
+    )
+    default_offset = default_offset_minutes()
+    default_tasks = (
+        active_tasks.filter(due_date__isnull=False, due_date__gte=today)
+        .exclude(pk__in=tasks_with_reminders)
         .order_by("due_date", "pk")
     )
-    sent = 0
-    seen = set()
-    for task in tasks:
-        if task.due_date < today:
-            label = "已逾期"
-            heading = "任务已逾期"
-            intro = "以下任务已超过截止日期，请尽快处理。"
-            badge_bg, badge_fg = "#fdecec", "#991b1b"
-        else:
-            label = "即将到期"
-            heading = "任务即将到期"
-            intro = "以下任务即将到期，请留意截止时间。"
-            badge_bg, badge_fg = "#fdf3e3", "#92400e"
-        subject = f"【专项任务·{label}】{task.title}"
-        if task.assignee is not None:
-            recipients = [task.assignee]
-        else:
-            recipients = [
-                membership.user
-                for membership in Membership.objects.filter(
-                    initiative=task.initiative, role=Role.OWNER
-                ).select_related("user")
-            ]
-        body = (
-            f"专项：{task.initiative.name}\n"
-            f"任务：{task.title}\n"
-            f"截止日期：{task.due_date.isoformat()}\n"
-            f"链接：{_task_url(task)}\n"
+    for task in default_tasks:
+        scheduled = default_reminder_time(task)
+        if scheduled is None or scheduled > now:
+            continue
+        label = offset_label(default_offset)
+        due = task_deadline(task)
+        due_text = timezone.localtime(due).strftime("%Y-%m-%d %H:%M") if due else "未设置"
+        count = _send_reminder_mail(
+            task=task,
+            label=label,
+            heading="任务即将到期",
+            intro=f"提醒：{label}，任务将于 {due_text} 截止。",
+            badge_bg="#fdf3e3",
+            badge_fg="#92400e",
+            recipients=_reminder_recipients(task),
         )
-        for user in recipients:
-            key = (user.id, task.id)
-            if key in seen:
-                continue
-            seen.add(key)
-            if not user.email:
-                continue
-            try:
-                _send_task_email(
-                    task=task,
-                    subject=subject,
-                    body=body,
-                    recipient_email=user.email,
-                    recipient_name=user.label,
-                    heading=heading,
-                    intro=intro,
-                    badge_label=label,
-                    badge_bg=badge_bg,
-                    badge_fg=badge_fg,
-                )
-            except Exception:
-                logger.exception("发送任务提醒邮件失败：task=%s user=%s", task.pk, user.pk)
-                continue
-            sent += 1
+        sent += count
+        if count:
+            TaskReminder.objects.create(
+                task=task,
+                offset_minutes=default_offset,
+                sent_at=now,
+                created_by=None,
+            )
     return sent

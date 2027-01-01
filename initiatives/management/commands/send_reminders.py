@@ -5,7 +5,7 @@ from initiatives.services.notifications import send_reminders
 
 
 class Command(BaseCommand):
-    help = "发送临期/逾期任务提醒邮件"
+    help = "发送任务提醒邮件（默认提醒、自定义多提醒与逾期每日提醒）"
 
     def handle(self, *args, **options):
         if not settings.EMAIL_ENABLED:
