@@ -4,8 +4,76 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}专项管理系统{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body>
-  {% block content %}{% endblock %}
+{% if current_user.is_authenticated %}
+  <div class="shell">
+    <aside class="rail">
+      <a class="rail-brand" href="/" aria-label="专项管理首页">
+        <span class="seal-mark" aria-hidden="true">专</span>
+        <span class="rail-name">专项管理</span>
+      </a>
+      <nav class="rail-nav" aria-label="主导航">
+        <a class="rail-link{% if nav_section == 'initiatives' %} is-active{% endif %}" href="/">
+          <span>专项列表</span>
+        </a>
+        <a class="rail-link{% if nav_section == 'my_tasks' %} is-active{% endif %}" href="/my-tasks/">
+          <span>我的任务</span>
+        </a>
+        <a class="rail-link{% if nav_section == 'overview' %} is-active{% endif %}" href="/overview/">
+          <span>统计与管理</span>
+        </a>
+        {% if current_user.is_staff %}
+          <div class="rail-label">管理</div>
+          <a class="rail-link{% if nav_section == 'users' %} is-active{% endif %}" href="{{ url_for('users.user_list') }}">
+            <span>用户管理</span>
+          </a>
+          <a class="rail-link{% if nav_section == 'config' %} is-active{% endif %}" href="/manage/config/">
+            <span>配置管理</span>
+          </a>
+        {% endif %}
+      </nav>
+      <div class="rail-foot">
+        <span class="avatar" aria-hidden="true">{{ current_user.label[:1] }}</span>
+        <span class="who">
+          <b>{{ current_user.label }}</b>
+          <small>{{ current_user.username }}</small>
+        </span>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+          <button type="submit" class="rail-logout" title="退出登录"><span>退出</span></button>
+        </form>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar__main">
+          <span class="topbar__kicker">SPECIALMGMT / 专项管理</span>
+          <span class="topbar__title">{{ topbar_label|default('专项管理') }}</span>
+        </div>
+        <div class="topbar__meta">
+          <span class="topbar__user">{{ current_user.label }}</span>
+          <span class="topbar__role">{% if current_user.is_staff %}系统管理员{% else %}专项成员{% endif %}</span>
+        </div>
+      </header>
+      <div class="page">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack" role="status">
+              {% for category, message in messages %}
+                <div class="flash {% if category == 'error' %}flash--danger{% elif category == 'success' %}flash--success{% elif category == 'warning' %}flash--warning{% else %}flash--info{% endif %}" role="alert">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+{% else %}
+  {% block auth_content %}{% endblock %}
+{% endif %}
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </body>
 </html>

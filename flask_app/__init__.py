@@ -50,6 +50,11 @@ def create_app(config_object=None) -> Flask:
 
     init_extensions(app)
     from flask_app import models  # noqa: F401  (register SQLAlchemy metadata)
+    from flask_app.views.auth import auth_bp
+    from flask_app.views.users import users_bp
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(users_bp)
 
     register_filters(app)
     return app

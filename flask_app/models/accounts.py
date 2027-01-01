@@ -40,6 +40,12 @@ class User(UserMixin, db.Model):
     def set_password(self, raw_password: str) -> None:
         self.password = generate_password_hash(raw_password)
 
+    def set_unusable_password(self) -> None:
+        self.password = "!"
+
+    def has_usable_password(self) -> bool:
+        return bool(self.password) and not self.password.startswith("!")
+
     def check_password(self, raw_password: str) -> bool:
         from flask_app.services.accounts import verify_password
 
