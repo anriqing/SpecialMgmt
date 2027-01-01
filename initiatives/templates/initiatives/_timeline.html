@@ -1,7 +1,7 @@
 {% load initiative_extras %}
 <ul class="timeline">
   {% for entry in entries %}
-    <li class="tl-item tl-item--{{ entry.action_tone }}">
+    <li class="tl-item tl-item--{{ entry.action_tone }}" data-timeline-item data-timeline-kind="{% if entry.action == 'progress_updated' %}progress{% elif entry.action == 'attachment_added' or entry.action == 'attachment_removed' %}attachment{% elif entry.changes %}change{% else %}other{% endif %}">
       {% if entry.target_url %}<a class="tl-entry-link" href="{{ entry.target_url }}">{% else %}<div class="tl-entry">{% endif %}
         <div class="tl-head">
           <span class="tl-badge tl-badge--{{ entry.action_tone }}">{{ entry.action_label }}</span>
@@ -15,7 +15,7 @@
         {% if entry.note %}
           <div class="tl-note">
             <span class="tl-note-label">进展说明</span>
-            <div class="tl-note-text">{{ entry.note|linebreaksbr }}</div>
+            <div class="tl-note-text">{{ entry.note|highlight_mentions|linebreaksbr }}</div>
           </div>
         {% endif %}
         {% if entry.changes %}

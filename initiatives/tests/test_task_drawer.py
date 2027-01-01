@@ -64,12 +64,23 @@ class TaskDrawerAndReturnFlowTests(TestCase):
         self.assertTemplateUsed(resp, "initiatives/_task_drawer.html")
         self.assertContains(resp, "保存更新")
         self.assertContains(resp, "data-progress-control")
+        self.assertContains(resp, "data-drawer-summary")
+        self.assertContains(resp, 'data-drawer-tab="progress"')
+        self.assertContains(resp, 'data-drawer-tab="info"')
+        self.assertContains(resp, "记录进展")
+        self.assertContains(resp, "标记完成")
+        self.assertContains(resp, "data-progress-form")
         self.assertContains(resp, f'action="/tasks/{self.task.pk}/edit/"')
         self.assertContains(resp, f'name="next" value="{next_url}"')
         self.assertContains(resp, "进展记录")
         self.assertContains(resp, "暂无进展记录")
         self.assertTrue(resp.context["can_edit"])
         self.assertIsNotNone(resp.context["edit_form"])
+        self.assertIsNotNone(resp.context["progress_form"])
+        mention_labels = {item["label"] for item in resp.context["mention_users"]}
+        self.assertIn("owner", mention_labels)
+        self.assertIn("member", mention_labels)
+        self.assertNotIn("outsider", mention_labels)
 
     def test_drawer_shows_progress_history_for_owner_assignee_and_outsider(self):
         update_task_progress(
@@ -88,29 +99,106 @@ class TaskDrawerAndReturnFlowTests(TestCase):
             self.assertContains(resp, "tl-badge--progress")
             self.assertContains(resp, "tl-note-label")
             self.assertContains(resp, "tl-entity")
+            self.assertContains(resp, 'data-progress-filter="note"')
+            self.assertContains(resp, 'data-progress-filter="changes"')
+            self.assertContains(resp, "progress-date-group")
+            self.assertContains(resp, "progress-entry")
 
     def test_assignee_drawer_renders_progress_form_only(self):
         self.client.force_login(self.member)
         resp = self.client.get(f"/tasks/{self.task.pk}/drawer/")
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "更新进展")
+        self.assertContains(resp, "记录进展")
+        self.assertContains(resp, "标记完成")
         self.assertContains(resp, f'action="/tasks/{self.task.pk}/progress/"')
         self.assertNotContains(resp, "保存更新")
         self.assertFalse(resp.context["can_edit"])
         self.assertTrue(resp.context["can_update"])
+        self.assertIsNotNone(resp.context["progress_form"])
 
     def test_outsider_drawer_is_read_only_and_unsafe_next_is_ignored(self):
         self.client.force_login(self.outsider)
         resp = self.client.get(f"/tasks/{self.task.pk}/drawer/?next=//evil.example/")
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "打开完整任务页")
-        self.assertNotContains(resp, "更新进展")
+        self.assertContains(resp, "仅负责人、Owner 或管理员可以记录进展")
+        self.assertNotContains(resp, "记录进展</button>")
         self.assertNotContains(resp, "保存更新")
+        self.assertNotContains(resp, "标记完成")
         self.assertEqual(resp.context["return_to"], f"/initiatives/{self.init.pk}/tasks/")
 
     def test_drawer_requires_login(self):
         resp = self.client.get(f"/tasks/{self.task.pk}/drawer/")
         self.assertEqual(resp.status_code, 302)
+
+    def test_progress_feed_pagination_and_load_more_endpoint(self):
+        for index in range(1, 11):
+            update_task_progress(
+                task=self.task,
+                actor=self.member,
+                status=TaskStatus.IN_PROGRESS,
+                progress=min(index * 9, 100),
+                note=f"第 {index} 次进展说明",
+            )
+        self.client.force_login(self.owner)
+        resp = self.client.get(f"/tasks/{self.task.pk}/drawer/")
+        self.assertEqual(resp.context["progress_total_count"], 10)
+        self.assertEqual(resp.context["progress_loaded_count"], 8)
+        self.assertTrue(resp.context["progress_has_more"])
+        self.assertContains(resp, "加载更早进展")
+        self.assertContains(resp, "第 10 次进展说明")
+        self.assertNotContains(resp, "第 1 次进展说明")
+
+        feed_resp = self.client.get(f"/tasks/{self.task.pk}/progress-feed/?limit=20")
+        self.assertEqual(feed_resp.status_code, 200)
+        payload = feed_resp.json()
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["total_count"], 10)
+        self.assertEqual(payload["loaded_count"], 10)
+        self.assertFalse(payload["has_more"])
+        self.assertIn("第 1 次进展说明", payload["html"])
+        self.assertIn("progress-date-label", payload["html"])
+
+    def test_progress_ajax_submit_returns_summary_feed_and_updates_task(self):
+        self.client.force_login(self.member)
+        resp = self.client.post(
+            f"/tasks/{self.task.pk}/progress/",
+            {
+                "status": "done",
+                "progress": 30,
+                "note": "完成改造，请 @owner 确认",
+                "limit": 8,
+                "next": f"/initiatives/{self.init.pk}/tasks/",
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["task_id"], self.task.pk)
+        self.assertEqual((payload["status"], payload["progress"]), (TaskStatus.DONE, 100))
+        self.assertIn("已完成", payload["summary_html"])
+        self.assertIn("完成改造，请", payload["feed_html"])
+        self.assertIn('<span class="mention">@owner</span>', payload["feed_html"])
+        self.assertIn("100%", payload["feed_html"])
+        self.assertEqual(payload["total_count"], 1)
+        self.assertFalse(payload["has_more"])
+        self.task.refresh_from_db()
+        self.assertEqual((self.task.status, self.task.progress), (TaskStatus.DONE, 100))
+
+    def test_progress_ajax_validation_error_returns_json_and_keeps_task(self):
+        self.client.force_login(self.member)
+        resp = self.client.post(
+            f"/tasks/{self.task.pk}/progress/",
+            {"status": "in_progress", "progress": 150, "note": "非法进度", "limit": 8},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(resp.status_code, 400)
+        payload = resp.json()
+        self.assertFalse(payload["ok"])
+        self.assertIn("100", payload["error"])
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.progress, 0)
 
     def test_task_edit_with_next_redirects_back_and_done_forces_100(self):
         self.client.force_login(self.owner)

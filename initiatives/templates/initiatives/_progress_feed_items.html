@@ -1,0 +1,42 @@
+{% load initiative_extras %}
+{% for group in progress_groups %}
+  <section class="progress-date-group" data-progress-date="{{ group.date|date:'Y-m-d' }}">
+    <h4 class="progress-date-label">{{ group.label }}</h4>
+    <ol class="progress-feed">
+      {% for entry in group.entries %}
+        <li class="progress-entry" data-progress-entry data-has-note="{% if entry.note %}1{% else %}0{% endif %}" data-has-changes="{% if entry.changes %}1{% else %}0{% endif %}">
+          <div class="progress-entry__head">
+            <span class="avatar avatar--xs" aria-hidden="true">{% if entry.actor %}{{ entry.actor.label|slice:":1" }}{% else %}系{% endif %}</span>
+            <span class="progress-entry__actor">{% if entry.actor %}{{ entry.actor.label }}{% else %}系统{% endif %}</span>
+            <span class="progress-entry__time" title="{{ entry.created_at|date:'Y-m-d H:i' }}">{{ entry.created_at|relative_time }}</span>
+            <span class="tl-badge tl-badge--progress">进展更新</span>
+          </div>
+          <div class="progress-entry__summary">
+            <span class="tl-summary">{{ entry.summary|highlight_activity }}</span>
+          </div>
+          {% if entry.note %}
+            <div class="tl-note progress-entry__note{% if entry.note|length > 160 %} is-collapsible{% endif %}" data-progress-note>
+              <span class="tl-note-label">进展说明</span>
+              <div class="tl-note-text" data-progress-note-text>{{ entry.note|highlight_mentions|linebreaksbr }}</div>
+              {% if entry.note|length > 160 %}
+                <button type="button" class="progress-note-toggle" data-progress-note-toggle aria-expanded="false">展开全文</button>
+              {% endif %}
+            </div>
+          {% endif %}
+          {% if entry.changes %}
+            <ul class="tl-changes progress-entry__changes">
+              {% for change in entry.changes %}
+                <li>
+                  <span class="tl-change-field">{{ change.field }}</span>
+                  <span class="tl-change-old">{{ change.old }}</span>
+                  <span class="tl-change-arrow" aria-hidden="true">→</span>
+                  <span class="tl-change-new">{{ change.new }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% endfor %}

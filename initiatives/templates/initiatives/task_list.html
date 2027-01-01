@@ -110,7 +110,7 @@
         </thead>
         <tbody>
           {% for task in tasks %}
-            <tr class="task-row" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}">
+            <tr class="task-row" data-task-drawer data-task-row="{{ task.pk }}" data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}">
               <td class="task-col-title">
                 <a class="task-row-title" href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
                 <div class="task-row-sub">
@@ -141,16 +141,16 @@
                   <span class="tag tag--low">{{ task.get_priority_display }}</span>
                 {% endif %}
               </td>
-              <td><span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span></td>
+              <td><span class="stamp stamp--{{ task.status }}" data-row-status>{{ task.get_status_display }}</span></td>
               <td>
                 <div class="meter-row task-meter">
                   <div class="meter{% if task.is_overdue %} meter--overdue{% endif %}">
-                    <span style="width: {{ task.progress }}%"></span>
+                    <span style="width: {{ task.progress }}%" data-row-meter></span>
                   </div>
-                  <span class="meter-val">{{ task.progress }}%</span>
+                  <span class="meter-val" data-row-progress>{{ task.progress }}%</span>
                 </div>
               </td>
-              <td class="is-num is-muted">{{ task.updated_at|date:"Y-m-d H:i" }}</td>
+              <td class="is-num is-muted" data-row-updated>{{ task.updated_at|date:"Y-m-d H:i" }}</td>
               <td class="task-cell-action">
                 <button type="button" class="icon-btn" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="打开任务">
                   <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>

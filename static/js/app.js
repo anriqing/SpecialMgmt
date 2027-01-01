@@ -72,6 +72,358 @@
     });
   }
 
+  function fetchJson(url, options) {
+    return fetch(url, options).then(function (response) {
+      return response.json().catch(function () {
+        return { ok: false, error: '请求失败（' + response.status + '）' };
+      }).then(function (data) {
+        if (!response.ok || !data.ok) {
+          throw new Error(data.error || '请求失败（' + response.status + '）');
+        }
+        return data;
+      });
+    });
+  }
+
+  function activateDrawerTab(root, name) {
+    root.querySelectorAll('[data-drawer-tab]').forEach(function (tab) {
+      var active = tab.getAttribute('data-drawer-tab') === name;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    root.querySelectorAll('[data-drawer-panel]').forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-drawer-panel') !== name;
+    });
+  }
+
+  function initDrawerTabs(root) {
+    root.querySelectorAll('[data-drawer-tab]').forEach(function (tab) {
+      if (tab.dataset.tabReady === '1') return;
+      tab.dataset.tabReady = '1';
+      tab.addEventListener('click', function () {
+        activateDrawerTab(root, tab.getAttribute('data-drawer-tab'));
+      });
+    });
+    root.querySelectorAll('[data-drawer-tab-jump]').forEach(function (button) {
+      if (button.dataset.tabJumpReady === '1') return;
+      button.dataset.tabJumpReady = '1';
+      button.addEventListener('click', function () {
+        activateDrawerTab(root, button.getAttribute('data-drawer-tab-jump'));
+      });
+    });
+  }
+
+  function draftKey(taskId) {
+    return 'specialmgmt:task-draft:' + taskId;
+  }
+
+  function readDraft(taskId) {
+    try {
+      return window.localStorage.getItem(draftKey(taskId)) || '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function writeDraft(taskId, value) {
+    try {
+      if (value) window.localStorage.setItem(draftKey(taskId), value);
+      else window.localStorage.removeItem(draftKey(taskId));
+    } catch (error) {
+      // localStorage may be unavailable; drafts are an enhancement only.
+    }
+  }
+
+  function clockLabel() {
+    var now = new Date();
+    var hours = String(now.getHours()).padStart(2, '0');
+    var minutes = String(now.getMinutes()).padStart(2, '0');
+    return hours + ':' + minutes;
+  }
+
+  function clearDraft(form) {
+    var taskId = form.getAttribute('data-task-id');
+    writeDraft(taskId, '');
+    var hint = form.querySelector('[data-draft-hint]');
+    var clearButton = form.querySelector('[data-draft-clear]');
+    if (hint) hint.hidden = true;
+    if (clearButton) clearButton.hidden = true;
+  }
+
+  function initDraft(form) {
+    if (form.dataset.draftReady === '1') return;
+    form.dataset.draftReady = '1';
+    var note = form.querySelector('[data-progress-note]');
+    if (!note) return;
+    var taskId = form.getAttribute('data-task-id');
+    var hint = form.querySelector('[data-draft-hint]');
+    var clearButton = form.querySelector('[data-draft-clear]');
+    var saved = readDraft(taskId);
+    var timer = null;
+
+    if (saved && !note.value.trim()) {
+      note.value = saved;
+      if (hint) {
+        hint.textContent = '已恢复未提交草稿';
+        hint.hidden = false;
+      }
+      if (clearButton) clearButton.hidden = false;
+    }
+
+    note.addEventListener('input', function () {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        var value = note.value;
+        writeDraft(taskId, value);
+        if (value.trim()) {
+          if (hint) {
+            hint.textContent = '草稿已保存 ' + clockLabel();
+            hint.hidden = false;
+          }
+          if (clearButton) clearButton.hidden = false;
+        } else {
+          if (hint) hint.hidden = true;
+          if (clearButton) clearButton.hidden = true;
+        }
+      }, 300);
+    });
+
+    if (clearButton) {
+      clearButton.addEventListener('click', function () {
+        note.value = '';
+        clearDraft(form);
+        note.focus();
+      });
+    }
+  }
+
+  function showFormError(form, message) {
+    if (!form) return;
+    var error = form.querySelector('[data-progress-error]');
+    if (!error) return;
+    error.textContent = message || '';
+    error.hidden = !message;
+  }
+
+  function showDrawerFeedback(root, message) {
+    var feedback = root.querySelector('[data-progress-feedback]');
+    if (!feedback) return;
+    feedback.textContent = message || '';
+    window.clearTimeout(feedback._timer);
+    if (message) {
+      feedback._timer = window.setTimeout(function () {
+        feedback.textContent = '';
+      }, 2800);
+    }
+  }
+
+  function refreshProgressFeed(root) {
+    var panel = root.querySelector('[data-progress-feed-root]');
+    if (!panel) return;
+    var entries = Array.prototype.slice.call(panel.querySelectorAll('[data-progress-entry]'));
+    var counts = { all: entries.length, note: 0, changes: 0 };
+    entries.forEach(function (entry) {
+      if (entry.getAttribute('data-has-note') === '1') counts.note += 1;
+      if (entry.getAttribute('data-has-changes') === '1') counts.changes += 1;
+    });
+    panel.querySelectorAll('[data-progress-count]').forEach(function (node) {
+      var key = node.getAttribute('data-progress-count');
+      node.textContent = String(counts[key] || 0);
+    });
+    var activeTab = panel.querySelector('[data-progress-filter].is-active');
+    var key = activeTab ? activeTab.getAttribute('data-progress-filter') : 'all';
+    var visible = 0;
+    entries.forEach(function (entry) {
+      var show = key === 'all'
+        || (key === 'note' && entry.getAttribute('data-has-note') === '1')
+        || (key === 'changes' && entry.getAttribute('data-has-changes') === '1');
+      entry.hidden = !show;
+      if (show) visible += 1;
+    });
+    panel.querySelectorAll('.progress-date-group').forEach(function (group) {
+      var hasVisible = Array.prototype.some.call(
+        group.querySelectorAll('[data-progress-entry]'),
+        function (entry) { return !entry.hidden; }
+      );
+      group.hidden = !hasVisible;
+    });
+    var total = parseInt(panel.getAttribute('data-progress-total') || '0', 10);
+    var filterBar = panel.querySelector('[data-progress-filter-bar]');
+    if (filterBar) filterBar.hidden = total === 0;
+    var initialEmpty = panel.querySelector('[data-progress-empty]');
+    if (initialEmpty) initialEmpty.hidden = total !== 0;
+    var filterEmpty = panel.querySelector('[data-progress-filter-empty]');
+    if (filterEmpty) filterEmpty.hidden = !(total > 0 && visible === 0);
+    var label = panel.querySelector('[data-progress-total-label]');
+    if (label) label.textContent = '共 ' + total + ' 条';
+    var tabCount = root.querySelector('[data-progress-total-tab]');
+    if (tabCount) tabCount.textContent = String(total);
+  }
+
+  function updateProgressFeedState(root, data) {
+    var panel = root.querySelector('[data-progress-feed-root]');
+    if (!panel) return;
+    if (typeof data.total_count !== 'undefined') panel.setAttribute('data-progress-total', String(data.total_count));
+    if (typeof data.limit !== 'undefined') panel.setAttribute('data-progress-limit', String(data.limit));
+    var feed = panel.querySelector('[data-progress-feed]');
+    if (feed && typeof data.html === 'string') feed.innerHTML = data.html;
+    var loadMore = panel.querySelector('[data-progress-load-more]');
+    if (loadMore) {
+      loadMore.hidden = !data.has_more;
+      loadMore.disabled = false;
+      loadMore.textContent = '加载更早进展';
+    }
+    var limitInput = root.querySelector('[data-progress-limit-input]');
+    if (limitInput && typeof data.limit !== 'undefined') limitInput.value = String(data.limit);
+    refreshProgressFeed(root);
+  }
+
+  function updateBackgroundTaskRow(data) {
+    if (!data || !data.task_id) return;
+    document.querySelectorAll('[data-task-row="' + data.task_id + '"]').forEach(function (row) {
+      var status = row.querySelector('[data-row-status]');
+      if (status && data.status) {
+        status.className = 'stamp stamp--' + data.status;
+        status.textContent = data.status_label || '';
+      }
+      var meter = row.querySelector('[data-row-meter]');
+      if (meter && typeof data.progress !== 'undefined') meter.style.width = data.progress + '%';
+      var progress = row.querySelector('[data-row-progress]');
+      if (progress && typeof data.progress !== 'undefined') progress.textContent = data.progress + '%';
+      var updated = row.querySelector('[data-row-updated]');
+      if (updated && data.updated_at) updated.textContent = data.updated_at;
+    });
+  }
+
+  function applyProgressSuccess(root, form, data, clearNote) {
+    var summary = root.querySelector('[data-drawer-summary]');
+    if (summary && data.summary_html) summary.outerHTML = data.summary_html;
+    updateProgressFeedState(root, {
+      html: data.feed_html,
+      total_count: data.total_count,
+      limit: data.limit,
+      has_more: data.has_more
+    });
+    if (form) {
+      root.querySelectorAll('form').forEach(function (targetForm) {
+        var status = targetForm.querySelector('select[name="status"]');
+        var progress = targetForm.querySelector('input[name="progress"]');
+        if (!status || !progress) return;
+        status.value = data.status;
+        progress.value = String(data.progress);
+        status.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      if (clearNote) {
+        var note = form.querySelector('[data-progress-note]');
+        if (note) note.value = '';
+        clearDraft(form);
+      }
+      showFormError(form, '');
+    }
+    updateBackgroundTaskRow(data);
+    showDrawerFeedback(root, data.message || '进展已更新');
+  }
+
+  function submitProgressForm(form) {
+    var drawer = document.getElementById('task-drawer');
+    if (!drawer) return;
+    var panel = drawer.querySelector('[data-progress-feed-root]');
+    var submitButton = form.querySelector('[data-progress-submit]');
+    showFormError(form, '');
+    var body = new FormData(form);
+    if (panel) body.set('limit', panel.getAttribute('data-progress-limit') || '8');
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = '记录中…';
+    }
+    fetchJson(form.getAttribute('data-progress-submit-url') || form.action, {
+      method: 'POST',
+      body: body,
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (data) {
+      applyProgressSuccess(drawer, form, data, true);
+    }).catch(function (error) {
+      showFormError(form, error.message || '提交失败，请重试');
+    }).finally(function () {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = '记录进展';
+      }
+    });
+  }
+
+  function quickCompleteTask(root, button) {
+    var drawer = document.getElementById('task-drawer');
+    if (!drawer) return;
+    var form = drawer.querySelector('[data-progress-form]');
+    var panel = drawer.querySelector('[data-progress-feed-root]');
+    if (!form) return;
+    var body = new FormData();
+    var csrf = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    var next = form.querySelector('input[name="next"]');
+    if (csrf) body.set('csrfmiddlewaretoken', csrf.value);
+    if (next) body.set('next', next.value);
+    body.set('status', 'done');
+    body.set('progress', '100');
+    body.set('note', '');
+    body.set('limit', panel ? (panel.getAttribute('data-progress-limit') || '8') : '8');
+    button.disabled = true;
+    fetchJson(form.getAttribute('data-progress-submit-url') || form.action, {
+      method: 'POST',
+      body: body,
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (data) {
+      applyProgressSuccess(drawer, form, data, false);
+    }).catch(function (error) {
+      button.disabled = false;
+      showFormError(form, error.message || '标记完成失败');
+    });
+  }
+
+  function loadMoreProgress(root, button) {
+    var panel = root.querySelector('[data-progress-feed-root]');
+    if (!panel) return;
+    var limit = parseInt(panel.getAttribute('data-progress-limit') || '8', 10) || 8;
+    var nextLimit = Math.min(limit + 8, 100);
+    button.disabled = true;
+    button.textContent = '加载中…';
+    fetchJson(panel.getAttribute('data-progress-feed-url') + '?limit=' + nextLimit, {
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function (data) {
+      updateProgressFeedState(root, data);
+    }).catch(function () {
+      button.disabled = false;
+      button.textContent = '加载失败，点击重试';
+    });
+  }
+
+  function insertMention(form, token) {
+    var note = form.querySelector('[data-progress-note]');
+    if (!note) return;
+    var start = typeof note.selectionStart === 'number' ? note.selectionStart : note.value.length;
+    var end = typeof note.selectionEnd === 'number' ? note.selectionEnd : start;
+    var before = note.value.slice(0, start);
+    var after = note.value.slice(end);
+    var prefix = before && !/\s$/.test(before) ? ' ' : '';
+    var inserted = prefix + token + ' ';
+    note.value = before + inserted + after;
+    var position = (before + inserted).length;
+    note.focus();
+    note.setSelectionRange(position, position);
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function toggleProgressNote(button) {
+    var note = button.closest('[data-progress-note]');
+    if (!note) return;
+    var expanded = note.classList.toggle('is-expanded');
+    button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    button.textContent = expanded ? '收起' : '展开全文';
+  }
+
   function initTaskDrawer() {
     var dialog = document.getElementById('task-drawer');
     if (!dialog) return;
@@ -79,6 +431,15 @@
     if (!content) return;
     var loadingHtml = content.innerHTML;
     var requestId = 0;
+
+    function hydrateDrawer() {
+      initStatusProgressSync(content);
+      initDrawerTabs(content);
+      content.querySelectorAll('[data-progress-form]').forEach(initDraft);
+      refreshProgressFeed(content);
+      var focusTarget = content.querySelector('[data-progress-note], [data-drawer-close]');
+      if (focusTarget) focusTarget.focus({ preventScroll: true });
+    }
 
     function openDrawer(url) {
       var currentId = ++requestId;
@@ -95,9 +456,7 @@
         .then(function (html) {
           if (currentId !== requestId) return;
           content.innerHTML = html;
-          initStatusProgressSync(content);
-          var focusTarget = content.querySelector('.drawer-title-input, [data-drawer-close]');
-          if (focusTarget) focusTarget.focus({ preventScroll: true });
+          hydrateDrawer();
         })
         .catch(function () {
           if (currentId !== requestId) return;
@@ -131,7 +490,57 @@
       if (event.target === dialog || event.target.closest('[data-drawer-close]')) {
         if (typeof dialog.close === 'function') dialog.close();
         else dialog.removeAttribute('open');
+        return;
       }
+      var filter = event.target.closest('[data-progress-filter]');
+      if (filter) {
+        var panel = filter.closest('[data-progress-feed-root]');
+        if (!panel) return;
+        panel.querySelectorAll('[data-progress-filter]').forEach(function (button) {
+          var active = button === filter;
+          button.classList.toggle('is-active', active);
+          button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        refreshProgressFeed(content);
+        return;
+      }
+      var mention = event.target.closest('[data-mention-insert]');
+      if (mention) {
+        var mentionForm = mention.closest('[data-progress-form]');
+        if (mentionForm) insertMention(mentionForm, mention.getAttribute('data-mention-token') || '');
+        return;
+      }
+      var noteToggle = event.target.closest('[data-progress-note-toggle]');
+      if (noteToggle) {
+        toggleProgressNote(noteToggle);
+        return;
+      }
+      var loadMore = event.target.closest('[data-progress-load-more]');
+      if (loadMore) {
+        loadMoreProgress(content, loadMore);
+        return;
+      }
+      var quick = event.target.closest('[data-quick-complete]');
+      if (quick) {
+        quickCompleteTask(content, quick);
+      }
+    });
+
+    dialog.addEventListener('submit', function (event) {
+      var form = event.target.closest('[data-progress-form]');
+      if (!form) return;
+      event.preventDefault();
+      submitProgressForm(form);
+    });
+
+    dialog.addEventListener('keydown', function (event) {
+      var note = event.target.closest('[data-progress-note]');
+      if (!note || event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+      var form = note.closest('[data-progress-form]');
+      if (!form) return;
+      event.preventDefault();
+      if (typeof form.requestSubmit === 'function') form.requestSubmit();
+      else form.submit();
     });
   }
 
@@ -196,6 +605,42 @@
     });
   }
 
+  function initTimelineFilters() {
+    var roots = document.querySelectorAll('[data-timeline-root]');
+    roots.forEach(function (root) {
+      if (root.dataset.timelineReady === '1') return;
+      root.dataset.timelineReady = '1';
+      var items = Array.prototype.slice.call(root.querySelectorAll('[data-timeline-item]'));
+      var tabs = Array.prototype.slice.call(root.querySelectorAll('[data-timeline-filter]'));
+      var empty = root.querySelector('[data-timeline-empty]');
+      var counts = { all: items.length, progress: 0, change: 0, attachment: 0 };
+
+      items.forEach(function (item) {
+        var kind = item.getAttribute('data-timeline-kind');
+        if (Object.prototype.hasOwnProperty.call(counts, kind)) counts[kind] += 1;
+      });
+      tabs.forEach(function (tab) {
+        var key = tab.getAttribute('data-timeline-filter');
+        var count = tab.querySelector('[data-timeline-count]');
+        if (count) count.textContent = String(counts[key] || 0);
+        tab.addEventListener('click', function () {
+          var visible = 0;
+          items.forEach(function (item) {
+            var show = key === 'all' || item.getAttribute('data-timeline-kind') === key;
+            item.hidden = !show;
+            if (show) visible += 1;
+          });
+          tabs.forEach(function (other) {
+            var active = other === tab;
+            other.classList.toggle('is-active', active);
+            other.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          if (empty) empty.hidden = visible !== 0;
+        });
+      });
+    });
+  }
+
   function initGoalDialogs() {
     var goalDialog = document.getElementById('goal-delete-dialog');
     if (goalDialog) {
@@ -245,5 +690,6 @@
   initStatusProgressSync(document);
   initTaskDrawer();
   initAutoFilterForms();
+  initTimelineFilters();
   initGoalDialogs();
 })();

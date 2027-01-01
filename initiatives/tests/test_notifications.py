@@ -2,8 +2,8 @@ from datetime import date
 from django.core import mail
 from django.test import TestCase, override_settings
 from accounts.models import User
-from initiatives.models import Initiative, Membership, Role, TaskKind
-from initiatives.services.tasks import create_task
+from initiatives.models import Initiative, Membership, Role, TaskKind, TaskStatus
+from initiatives.services.tasks import create_task, update_task_progress
 
 
 @override_settings(EMAIL_ENABLED=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -45,3 +45,28 @@ class AssignmentEmailTests(TestCase):
             create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="a", assignee=self.assignee)
         create_task(initiative=self.init, actor=self.owner, kind=TaskKind.OTHER, title="b")
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_progress_mention_sends_email_to_mentioned_member(self):
+        self.owner.email = "owner@example.com"
+        self.owner.save(update_fields=["email"])
+        task = create_task(
+            initiative=self.init,
+            actor=self.owner,
+            kind=TaskKind.OTHER,
+            title="提及测试任务",
+            assignee=self.assignee,
+        )
+        mail.outbox.clear()
+        update_task_progress(
+            task=task,
+            actor=self.assignee,
+            status=TaskStatus.IN_PROGRESS,
+            progress=20,
+            note="请 @owner 确认方案",
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["owner@example.com"])
+        self.assertIn("提到了你", message.subject)
+        self.assertIn("请 @owner 确认方案", message.body)
+        self.assertIn(f"/tasks/{task.pk}/", message.body)

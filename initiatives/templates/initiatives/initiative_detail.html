@@ -110,7 +110,7 @@
         <p class="drawer-tip">点击任务即可在当前页打开更新抽屉，无需跳转到任务详情页</p>
         <ul class="row-list">
           {% for task in leftover_tasks %}
-            <li class="row-item">
+            <li class="row-item" data-task-row="{{ task.pk }}">
               <div class="row-main task-row-main">
                 <a class="row-title task-row-title" href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
                 <div class="row-meta task-row-meta">
@@ -128,13 +128,13 @@
                 </div>
                 <div class="meter-row task-inline-meter">
                   <div class="meter{% if task.is_overdue %} meter--overdue{% endif %}">
-                    <span style="width: {{ task.progress }}%"></span>
+                    <span style="width: {{ task.progress }}%" data-row-meter></span>
                   </div>
-                  <span class="meter-val">{{ task.progress }}%</span>
+                  <span class="meter-val" data-row-progress>{{ task.progress }}%</span>
                 </div>
               </div>
               <div class="row-side">
-                <span class="stamp stamp--{{ task.status }}">{{ task.get_status_display }}</span>
+                <span class="stamp stamp--{{ task.status }}" data-row-status>{{ task.get_status_display }}</span>
                 {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
                 <button type="button" class="icon-btn" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="更新任务">
                   <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>

@@ -90,6 +90,58 @@ def send_assignment_email(task) -> bool:
     return True
 
 
+def send_mention_notifications(*, task, actor, note) -> int:
+    if not settings.EMAIL_ENABLED or not note or "@" not in note:
+        return 0
+    candidates = {}
+    memberships = Membership.objects.filter(
+        initiative=task.initiative,
+        user__is_active=True,
+    ).select_related("user")
+    for membership in memberships:
+        candidates[membership.user_id] = membership.user
+    if task.assignee_id and task.assignee and task.assignee.is_active:
+        candidates[task.assignee_id] = task.assignee
+
+    actor_id = actor.pk if actor is not None else None
+    actor_label = actor.label if actor is not None else "系统"
+    sent = 0
+    for user in candidates.values():
+        if user.pk == actor_id or not user.email:
+            continue
+        tokens = {f"@{user.label}", f"@{user.username}"}
+        if user.display_name:
+            tokens.add(f"@{user.display_name}")
+        if not any(token in note for token in tokens):
+            continue
+        try:
+            subject = f"【专项任务·提及】{task.title} 提到了你"
+            intro = f"{actor_label} 在任务进展中提到了你：\n{note}"
+            body = (
+                f"专项：{task.initiative.name}\n"
+                f"任务：{task.title}\n"
+                f"{actor_label} 在进展说明中提到了你：\n{note}\n"
+                f"链接：{_task_url(task)}\n"
+            )
+            _send_task_email(
+                task=task,
+                subject=subject,
+                body=body,
+                recipient_email=user.email,
+                recipient_name=user.label,
+                heading="任务进展中提到了你",
+                intro=intro,
+                badge_label="提及",
+                badge_bg="#e9f5f3",
+                badge_fg="#0f766e",
+            )
+        except Exception:
+            logger.exception("发送任务提及邮件失败：task=%s user=%s", task.pk, user.pk)
+            continue
+        sent += 1
+    return sent
+
+
 def send_reminders(today=None) -> int:
     if not settings.EMAIL_ENABLED:
         logger.info("EMAIL_ENABLED=false，跳过提醒邮件发送")

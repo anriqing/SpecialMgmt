@@ -8,7 +8,7 @@ from django.utils import timezone
 from initiatives.models import Goal, Meeting, Priority, Task, TaskKind, TaskStatus
 from initiatives.services.history import human_diff, log_activity
 from initiatives.services.members import ensure_member
-from initiatives.services.notifications import send_assignment_email
+from initiatives.services.notifications import send_assignment_email, send_mention_notifications
 from initiatives.services.permissions import can_edit_initiative, can_edit_task, can_update_task_progress
 
 User = get_user_model()
@@ -336,4 +336,6 @@ def update_task_progress(*, task, actor, status, progress, note="") -> Task:
             changes=changes,
             note=note,
         )
+    if note and note.strip():
+        send_mention_notifications(task=task, actor=actor, note=note)
     return task

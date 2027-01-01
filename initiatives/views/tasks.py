@@ -2,13 +2,15 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import F, Q
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -20,7 +22,15 @@ from initiatives.forms import (
     TaskProgressForm,
     active_user_queryset,
 )
-from initiatives.models import ActivityLog, Attachment, Initiative, Task, TaskKind, TaskStatus
+from initiatives.models import (
+    ActivityLog,
+    Attachment,
+    Initiative,
+    Membership,
+    Task,
+    TaskKind,
+    TaskStatus,
+)
 from initiatives.services.exports import export_tasks_xlsx
 from initiatives.services.permissions import (
     can_delete_attachment,
@@ -31,7 +41,11 @@ from initiatives.services.permissions import (
 )
 from initiatives.services.tasks import create_task, update_task, update_task_progress
 
+User = get_user_model()
+
 TASK_LIST_PAGE_SIZE = 50
+TASK_DRAWER_PROGRESS_PAGE_SIZE = 8
+TASK_DRAWER_PROGRESS_MAX = 100
 
 
 def _first_error(form) -> str:
@@ -188,27 +202,105 @@ def task_detail(request, pk):
     return render(request, "initiatives/task_detail.html", context)
 
 
-@login_required
-def task_drawer(request, pk):
-    task = get_object_or_404(
-        Task.objects.select_related("initiative", "goal", "meeting", "assignee", "created_by"),
-        pk=pk,
-    )
-    initiative = task.initiative
-    can_edit = can_edit_task(request.user, task)
-    can_update = can_update_task_progress(request.user, task)
-    return_to = _safe_next(request, _param(request.GET, "next"))
-    if not return_to:
-        return_to = reverse("task_list", args=[initiative.pk])
-    progress_entries = list(
+def _parse_progress_limit(raw, default=TASK_DRAWER_PROGRESS_PAGE_SIZE) -> int:
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        value = default
+    return max(1, min(value, TASK_DRAWER_PROGRESS_MAX))
+
+
+def _progress_groups(entries):
+    today = timezone.localdate()
+    yesterday = today - timedelta(days=1)
+    groups = []
+    for entry in entries:
+        moment = entry.created_at
+        if timezone.is_naive(moment):
+            local_moment = moment
+        else:
+            local_moment = timezone.localtime(moment)
+        day = local_moment.date()
+        if day == today:
+            label = "今天"
+        elif day == yesterday:
+            label = "昨天"
+        elif day.year == today.year:
+            label = f"{day.month}月{day.day}日"
+        else:
+            label = f"{day.year}年{day.month}月{day.day}日"
+        if not groups or groups[-1]["date"] != day:
+            groups.append({"date": day, "label": label, "entries": []})
+        groups[-1]["entries"].append(entry)
+    return groups
+
+
+def _progress_feed_data(task, limit: int) -> dict:
+    queryset = (
         ActivityLog.objects.filter(
             entity_type="task",
             entity_id=task.pk,
             action="progress_updated",
         )
         .select_related("actor")
-        .order_by("-created_at", "-id")[:6]
+        .order_by("-created_at", "-id")
     )
+    total_count = queryset.count()
+    entries = list(queryset[:limit])
+    loaded_count = len(entries)
+    return {
+        "progress_groups": _progress_groups(entries),
+        "progress_total_count": total_count,
+        "progress_loaded_count": loaded_count,
+        "progress_limit": limit,
+        "progress_has_more": loaded_count < total_count,
+    }
+
+
+def _mentionable_users(task) -> list[dict]:
+    users = {}
+    memberships = (
+        Membership.objects.filter(initiative=task.initiative, user__is_active=True)
+        .select_related("user")
+    )
+    for membership in memberships:
+        users[membership.user_id] = membership.user
+    if task.assignee_id and task.assignee and task.assignee.is_active:
+        users[task.assignee_id] = task.assignee
+    ordered = sorted(users.values(), key=lambda user: (user.label.casefold(), user.pk))
+    return [
+        {"id": user.pk, "label": user.label, "username": user.username, "token": f"@{user.label}"}
+        for user in ordered
+    ]
+
+
+def _format_datetime(value) -> str:
+    if not value:
+        return ""
+    moment = timezone.localtime(value) if timezone.is_aware(value) else value
+    return moment.strftime("%Y-%m-%d %H:%M")
+
+
+def _drawer_context(request, task, limit: int) -> dict:
+    initiative = task.initiative
+    can_edit = can_edit_task(request.user, task)
+    can_update = can_update_task_progress(request.user, task)
+    return_to = _safe_next(
+        request,
+        request.POST.get("next") or _param(request.GET, "next"),
+    )
+    if not return_to:
+        return_to = reverse("task_list", args=[initiative.pk])
+    attachments_qs = (
+        Attachment.objects.filter(
+            content_type=ContentType.objects.get_for_model(task),
+            object_id=task.pk,
+        )
+        .select_related("uploaded_by")
+        .order_by("-uploaded_at")
+    )
+    attachments = list(attachments_qs[:4])
+    attachment_total = attachments_qs.count()
     context = {
         "task": task,
         "initiative": initiative,
@@ -217,13 +309,83 @@ def task_drawer(request, pk):
         "return_to": return_to,
         "edit_form": TaskEditForm(instance=task, initiative=initiative) if can_edit else None,
         "progress_form": (
-            TaskProgressForm(initial={"status": task.status, "progress": task.progress})
-            if can_update and not can_edit
+            TaskProgressForm(
+                initial={"status": task.status, "progress": task.progress},
+                auto_id="progress_%s",
+            )
+            if can_update
             else None
         ),
-        "progress_entries": progress_entries,
+        "mention_users": _mentionable_users(task),
+        "attachments": attachments,
+        "attachment_total": attachment_total,
+        "attachment_more_count": max(0, attachment_total - len(attachments)),
+        "can_quick_complete": can_update
+        and task.status not in (TaskStatus.DONE, TaskStatus.CANCELLED),
     }
-    return render(request, "initiatives/_task_drawer.html", context)
+    context.update(_progress_feed_data(task, limit))
+    return context
+
+
+def _drawer_progress_json(request, task, message: str) -> JsonResponse:
+    limit = _parse_progress_limit(request.POST.get("limit"))
+    context = _drawer_context(request, task, limit)
+    summary_html = render_to_string(
+        "initiatives/_task_drawer_summary.html", context, request=request
+    )
+    feed_html = render_to_string(
+        "initiatives/_progress_feed_items.html", context, request=request
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "task_id": task.pk,
+            "message": message,
+            "summary_html": summary_html,
+            "feed_html": feed_html,
+            "status": task.status,
+            "status_label": task.get_status_display(),
+            "progress": task.progress,
+            "updated_at": _format_datetime(task.updated_at),
+            "total_count": context["progress_total_count"],
+            "loaded_count": context["progress_loaded_count"],
+            "limit": context["progress_limit"],
+            "has_more": context["progress_has_more"],
+            "can_quick_complete": context["can_quick_complete"],
+        }
+    )
+
+
+@login_required
+def task_drawer(request, pk):
+    task = get_object_or_404(
+        Task.objects.select_related("initiative", "goal", "meeting", "assignee", "created_by"),
+        pk=pk,
+    )
+    limit = _parse_progress_limit(request.GET.get("limit"))
+    return render(request, "initiatives/_task_drawer.html", _drawer_context(request, task, limit))
+
+
+@login_required
+def task_progress_feed(request, pk):
+    task = get_object_or_404(Task.objects.select_related("initiative"), pk=pk)
+    limit = _parse_progress_limit(request.GET.get("limit"))
+    data = _progress_feed_data(task, limit)
+    html = render_to_string(
+        "initiatives/_progress_feed_items.html",
+        {"task": task, **data},
+        request=request,
+    )
+    return JsonResponse(
+        {
+            "ok": True,
+            "html": html,
+            "total_count": data["progress_total_count"],
+            "loaded_count": data["progress_loaded_count"],
+            "limit": data["progress_limit"],
+            "has_more": data["progress_has_more"],
+        }
+    )
 
 
 @login_required
@@ -309,7 +471,8 @@ def task_create(request, pk):
 @login_required
 @require_http_methods(["POST"])
 def task_progress(request, pk):
-    task = get_object_or_404(Task.objects.select_related("initiative"), pk=pk)
+    task = get_object_or_404(Task.objects.select_related("initiative", "assignee"), pk=pk)
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     form = TaskProgressForm(request.POST)
     if form.is_valid():
         cd = form.cleaned_data
@@ -322,11 +485,20 @@ def task_progress(request, pk):
                 note=cd["note"],
             )
         except ValidationError as exc:
-            messages.error(request, "; ".join(exc.messages))
+            error = "; ".join(exc.messages)
+            if is_ajax:
+                return JsonResponse({"ok": False, "error": error}, status=400)
+            messages.error(request, error)
         else:
+            if is_ajax:
+                task.refresh_from_db()
+                return _drawer_progress_json(request, task, "进展已更新")
             messages.success(request, "进展已更新")
     else:
-        messages.error(request, _first_error(form))
+        error = _first_error(form)
+        if is_ajax:
+            return JsonResponse({"ok": False, "error": error}, status=400)
+        messages.error(request, error)
     next_raw = (request.POST.get("next") or "").strip()
     if next_raw == "my":
         return redirect("/my-tasks/")
