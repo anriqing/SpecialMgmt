@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}会议纪要 - {{ initiative.name }} - 专项管理系统{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__main">
+    <nav class="crumb" aria-label="路径">
+      <a href="{{ url_for('initiatives.initiative_list') }}">专项列表</a><span class="sep">/</span>
+      <a href="{{ url_for('initiatives.initiative_detail', pk=initiative.id) }}">{{ initiative.name }}</a><span class="sep">/</span><span>会议纪要</span>
+    </nav>
+    <h1 class="page-title">会议纪要</h1>
+    <p class="page-sub">{{ initiative.name }} · 搜索或切换条件后自动筛选会议纪要</p>
+  </div>
+  <div class="page-actions">
+    {% if can_edit %}<a class="btn btn--primary btn--sm" href="/initiatives/{{ initiative.id }}/meetings/new/">新建会议</a>{% endif %}
+    <a class="btn btn--outline btn--sm" href="{{ url_for('initiatives.initiative_detail', pk=initiative.id) }}">返回专项</a>
+  </div>
+</div>
+
+<nav class="quick-stats" aria-label="会议快捷筛选">
+  <a class="quick-stat{% if not filters['q'] and not filters['scope'] %} is-active{% endif %}" href="/initiatives/{{ initiative.id }}/meetings/"><span>全部会议</span><b>{{ stats['total'] }}</b></a>
+  <a class="quick-stat{% if filters['scope'] == 'leftover' %} is-active{% endif %}" href="/initiatives/{{ initiative.id }}/meetings/?scope=leftover"><span>含遗留事项</span><b>{{ stats['with_leftover'] }}</b></a>
+  <a class="quick-stat{% if filters['scope'] == 'hosted' %} is-active{% endif %}" href="/initiatives/{{ initiative.id }}/meetings/?scope=hosted"><span>我主持的</span><b>{{ stats['hosted'] }}</b></a>
+</nav>
+
+<section class="sheet filter-bar">
+  <form method="get" action="/initiatives/{{ initiative.id }}/meetings/" class="filter-grid" data-auto-filter>
+    <div class="mini-field"><label for="meeting_filter_q">关键字</label><input type="text" name="q" id="meeting_filter_q" value="{{ filters['q'] }}" placeholder="主题、地点、结论或主持人"></div>
+    <div class="mini-field"><label for="meeting_filter_scope">范围</label>
+      <select name="scope" id="meeting_filter_scope">
+        <option value="" {% if not filters['scope'] %}selected{% endif %}>全部会议</option>
+        <option value="leftover" {% if filters['scope'] == "leftover" %}selected{% endif %}>含遗留事项</option>
+        <option value="hosted" {% if filters['scope'] == "hosted" %}selected{% endif %}>我主持的</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <span class="filter-live-hint">更改条件后自动筛选</span>
+      <span class="filter-result-count">共 {{ meetings|length }} 场</span>
+      <noscript><button type="submit" class="btn btn--primary btn--sm">筛选</button></noscript>
+      <a class="btn btn--ghost btn--sm" href="/initiatives/{{ initiative.id }}/meetings/">重置</a>
+    </div>
+  </form>
+</section>
+
+<section class="sheet">
+  {% if meetings %}
+    <div class="table-wrap"><table class="ledger">
+      <thead><tr><th>主题</th><th>会议时间</th><th>主持人</th><th>遗留事项</th></tr></thead>
+      <tbody>
+        {% for meeting in meetings %}
+          <tr>
+            <td><a href="/meetings/{{ meeting.id }}/">{{ meeting.title }}</a></td>
+            <td class="is-num is-muted">{{ meeting.held_at|datefmt('Y-m-d H:i') }}</td>
+            <td>{% if meeting.host %}{{ meeting.host.label }}{% else %}—{% endif %}</td>
+            <td class="is-num">{% if meeting.leftover_count %}{{ meeting.leftover_count }} 项{% else %}<span class="is-muted">—</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="empty">{% if has_filter %}暂无符合条件的会议纪要，可调整筛选条件或<a class="sheet-link" href="/initiatives/{{ initiative.id }}/meetings/">重置筛选</a>。{% else %}暂无会议纪要{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -58,6 +58,7 @@ def create_app(config_object=None) -> Flask:
     from flask_app.views.goals import goals_bp
     from flask_app.views.initiatives import initiatives_bp
     from flask_app.views.insights import insights_bp
+    from flask_app.views.meetings import meetings_bp
     from flask_app.views.members import members_bp
     from flask_app.views.tasks import tasks_bp
     from flask_app.views.users import users_bp
@@ -67,6 +68,7 @@ def create_app(config_object=None) -> Flask:
     app.register_blueprint(users_bp)
     app.register_blueprint(config_bp)
     app.register_blueprint(initiatives_bp)
+    app.register_blueprint(meetings_bp)
     app.register_blueprint(goals_bp)
     app.register_blueprint(members_bp)
     app.register_blueprint(insights_bp)
