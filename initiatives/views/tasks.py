@@ -779,6 +779,7 @@ def task_progress(request, pk):
                 status=cd["status"],
                 progress=cd["progress"],
                 note=cd["note"],
+                images=request.FILES.getlist("images"),
             )
         except ValidationError as exc:
             error = "; ".join(exc.messages)

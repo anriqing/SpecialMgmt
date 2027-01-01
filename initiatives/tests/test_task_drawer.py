@@ -9,7 +9,7 @@ from django.utils import timezone
 from PIL import Image
 
 from accounts.models import User
-from initiatives.models import Meeting, Membership, Role, TaskKind, TaskStatus
+from initiatives.models import ActivityLog, Attachment, Meeting, Membership, Role, TaskKind, TaskStatus
 from initiatives.services.attachments import add_attachment
 from initiatives.services.initiatives import create_initiative
 from initiatives.services.tasks import create_task, update_task_progress
@@ -87,6 +87,49 @@ class TaskDrawerAndReturnFlowTests(TestCase):
         self.assertContains(resp, f"/attachments/{image_att.pk}/preview/")
         self.assertContains(resp, "现场图.png")
         self.assertContains(resp, "记录.txt")
+
+    def test_progress_ajax_multipart_with_images_saves_attachments(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        buffer = BytesIO()
+        Image.new("RGB", (20, 12), (199, 0, 11)).save(buffer, format="PNG")
+        image = SimpleUploadedFile("进展图.png", buffer.getvalue(), content_type="image/png")
+        self.client.force_login(self.member)
+        resp = self.client.post(
+            f"/tasks/{self.task.pk}/progress/",
+            {"status": "in_progress", "progress": 35, "note": "带图进展", "images": [image]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data["ok"])
+        attachment = Attachment.objects.get()
+        self.assertTrue(attachment.is_image)
+        self.assertIsInstance(attachment.target, ActivityLog)
+        self.assertEqual(attachment.target.note, "带图进展")
+        self.assertEqual(attachment.target.entity_id, self.task.pk)
+
+    def test_progress_ajax_rejects_fake_image_and_keeps_task(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        fake = SimpleUploadedFile("fake.png", b"<html>bad</html>", content_type="image/png")
+        self.client.force_login(self.member)
+        resp = self.client.post(
+            f"/tasks/{self.task.pk}/progress/",
+            {"status": "in_progress", "progress": 35, "note": "不应保存", "images": [fake]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(resp.json()["ok"])
+        self.task.refresh_from_db()
+        self.assertEqual((self.task.status, self.task.progress), (TaskStatus.NOT_STARTED, 0))
+        self.assertFalse(Attachment.objects.exists())
 
     def test_owner_drawer_renders_edit_form_with_safe_next(self):
         self.client.force_login(self.owner)

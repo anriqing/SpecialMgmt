@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from initiatives.models import Goal, Meeting, Priority, Task, TaskKind, TaskStatus
+from initiatives.services.attachments import add_progress_images
 from initiatives.services.history import human_diff, log_activity
 from initiatives.services.members import ensure_member
 from initiatives.services.notifications import (
@@ -304,13 +305,16 @@ def update_task(*, task, actor, **fields) -> Task:
     return task
 
 
-def update_task_progress(*, task, actor, status, progress, note="") -> Task:
+def update_task_progress(*, task, actor, status, progress, note="", images=()) -> Task:
     if not can_update_task_progress(actor, task):
         raise PermissionDenied("无权更新该任务进展")
     if status not in TaskStatus.values:
         raise ValidationError("状态无效")
     if isinstance(progress, bool) or not isinstance(progress, int) or not 0 <= progress <= 100:
         raise ValidationError("进度必须为 0–100 的整数")
+    images = list(images or [])
+    if images and status == TaskStatus.CANCELLED:
+        raise ValidationError("已取消任务不能上传进展图片")
 
     old_status = task.status
     old_progress = task.progress
@@ -349,17 +353,32 @@ def update_task_progress(*, task, actor, status, progress, note="") -> Task:
     task.progress = new_progress
     task.completed_at = new_completed_at
 
-    with transaction.atomic():
-        task.save()
-        log_activity(
-            initiative=task.initiative,
-            actor=actor,
-            entity=task,
-            action="progress_updated",
-            summary=f"更新任务「{task.title}」进展",
-            changes=changes,
-            note=note,
-        )
+    created_attachments = []
+    try:
+        with transaction.atomic():
+            task.save()
+            log_entry = log_activity(
+                initiative=task.initiative,
+                actor=actor,
+                entity=task,
+                action="progress_updated",
+                summary=f"更新任务「{task.title}」进展",
+                changes=changes,
+                note=note,
+            )
+            if images:
+                created_attachments = add_progress_images(
+                    actor=actor,
+                    activity_log=log_entry,
+                    files=images,
+                )
+    except Exception:
+        for attachment in created_attachments:
+            if attachment.file and attachment.file.name:
+                attachment.file.storage.delete(attachment.file.name)
+            if attachment.thumbnail and attachment.thumbnail.name:
+                attachment.thumbnail.storage.delete(attachment.thumbnail.name)
+        raise
     mentioned_ids = set()
     if note and note.strip():
         mentioned = find_mentioned_users(task, note)
