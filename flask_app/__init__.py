@@ -74,6 +74,10 @@ def create_app(config_object=None) -> Flask:
     app.register_blueprint(insights_bp)
     app.register_blueprint(tasks_bp)
 
+    from flask_app.views.admin import init_admin
+
+    init_admin(app)
+
     register_filters(app)
     register_context_processors(app)
     from flask_app.cli import register_cli

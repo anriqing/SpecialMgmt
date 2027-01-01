@@ -1,0 +1,50 @@
+/* SpecialMgmt staff admin overrides (Precision Instrument palette). */
+body {
+  background: #f5f8f9;
+  color: #1e2933;
+  font-family: "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", Arial, sans-serif;
+}
+
+.navbar-dark.bg-dark {
+  background: #ffffff !important;
+  border-bottom: 1px solid #d9e3e8;
+}
+
+.navbar-dark .navbar-brand,
+.navbar-dark .navbar-nav .nav-link {
+  color: #1e2933 !important;
+}
+
+.navbar-dark .navbar-nav .nav-link:hover {
+  color: #3f5d6f !important;
+}
+
+a {
+  color: #3f5d6f;
+}
+
+a:hover {
+  color: #2e4a5a;
+}
+
+.btn-primary {
+  background: #4f6f82;
+  border-color: #4f6f82;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background: #3f5d6f;
+  border-color: #3f5d6f;
+}
+
+.table thead th {
+  color: #5f707c;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.table td,
+.table th {
+  border-color: #edf2f4;
+}
