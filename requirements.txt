@@ -1,3 +1,4 @@
 Django==5.2.20
 openpyxl==3.1.5
 gunicorn==27.0.1
+Pillow==11.1.0
