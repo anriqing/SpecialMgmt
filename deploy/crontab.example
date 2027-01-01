@@ -10,15 +10,12 @@
 #   sudo touch /var/log/specialmgmt-reminders.log /var/log/specialmgmt-ldap-sync.log
 #   sudo chown specialmgmt:specialmgmt /var/log/specialmgmt-reminders.log /var/log/specialmgmt-ldap-sync.log
 # - crontab 中 % 有特殊含义，日期格式中的 % 必须写成 \% 。
+# - 若 config.ini 使用了 data/flask.sqlite3 等独立库文件，请同步修改下方备份命令中的路径。
 
 # 每 10 分钟检查并发送任务提醒邮件（默认提前 3 天、任务级多提醒、逾期每日提醒；需 EMAIL_ENABLED=true）
-*/10 * * * * cd /opt/specialmgmt && .venv/bin/python manage.py send_reminders >> /var/log/specialmgmt-reminders.log 2>&1
+*/10 * * * * cd /opt/specialmgmt && .venv/bin/flask --app flask_app send-reminders >> /var/log/specialmgmt-reminders.log 2>&1
 
 # 可选：每天 07:00 从 LDAP 同步用户（仅 config.ini 中 LDAP_ENABLED=true 时生效，否则命令会提示并跳过）
-# 0 7 * * * cd /opt/specialmgmt && .venv/bin/python manage.py sync_ldap_users >> /var/log/specialmgmt-ldap-sync.log 2>&1
-
-# Flask 迁移后替换为以下命令（切换前保持注释）：
-# */10 * * * * cd /opt/specialmgmt && .venv/bin/flask --app flask_app send-reminders >> /var/log/specialmgmt-reminders.log 2>&1
 # 0 7 * * * cd /opt/specialmgmt && .venv/bin/flask --app flask_app sync-ldap-users >> /var/log/specialmgmt-ldap-sync.log 2>&1
 
 # 每天 02:30 备份 SQLite 数据库（按日期命名，便于保留历史）

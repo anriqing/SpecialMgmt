@@ -12,7 +12,7 @@ After=network.target
 [Service]
 User=specialmgmt
 WorkingDirectory=/opt/specialmgmt
-ExecStart=/opt/specialmgmt/.venv/bin/gunicorn -c deploy/gunicorn.conf.py specialmgmt.wsgi:application
+ExecStart=/opt/specialmgmt/.venv/bin/gunicorn -c deploy/gunicorn.conf.py flask_app.wsgi:app
 Restart=on-failure
 
 [Install]
