@@ -90,5 +90,6 @@ class Config(dict):
             "WTF_CSRF_FIELD_NAME": "csrfmiddlewaretoken",
             "SESSION_COOKIE_HTTPONLY": True,
             "SESSION_COOKIE_SAMESITE": "Lax",
+            "CONFIG_FILE": str(config_path),
         }
         return cls(values)

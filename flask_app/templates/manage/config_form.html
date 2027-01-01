@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}配置管理 - 专项管理系统{% endblock %}
+
+{% block content %}
+<div class="form-shell">
+  <div class="view-head">
+    <div class="view-head__main">
+      <nav class="crumb" aria-label="路径">
+        <a href="/">专项列表</a>
+        <span class="sep">/</span>
+        <span>配置管理</span>
+      </nav>
+      <h1 class="page-title">配置管理</h1>
+      <p class="page-sub">维护项目根目录 config.ini 中的全部配置项；保存后需重启服务生效。</p>
+    </div>
+    <button type="submit" form="config-form" class="btn btn--primary">保存配置</button>
+  </div>
+
+  <div class="note-strip">保存会写入项目根目录的 config.ini。生产环境保存后需重启服务（例如 <code>sudo systemctl restart specialmgmt</code>）使新配置生效；密码与密钥不回显，留空表示保持原值。</div>
+
+  <form method="post" id="config-form" action="{{ url_for('config.config_edit') }}" novalidate>
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token() }}">
+    {% if form.non_field_errors %}
+      <div class="error-state mb-2" role="alert">{{ form.non_field_errors|join('；') }}</div>
+    {% endif %}
+    {% for section in sections %}
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">{{ section['label'] }}</h2>
+          <span class="card-hint">{{ section['hint'] }}</span>
+        </div>
+        <div class="form-grid config-grid">
+          {% for row in section['fields'] %}
+            {% if row['is_checkbox'] %}
+              <div class="field{% if row['wide'] %} field--wide{% endif %}">
+                <label class="check-field" for="{{ row['bound'].id_for_label }}">
+                  {{ row['bound']() }}
+                  <span>{{ row['bound'].label }} <code class="config-key">{{ row['spec'].key }}</code></span>
+                </label>
+                {% if row['bound'].help_text %}<div class="help">{{ row['bound'].help_text }}</div>{% endif %}
+                {% for error in row['bound'].errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+              </div>
+            {% else %}
+              <div class="field{% if row['wide'] %} field--wide{% endif %}">
+                <label for="{{ row['bound'].id_for_label }}">{{ row['bound'].label }} <code class="config-key">{{ row['spec'].key }}</code></label>
+                {{ row['bound']() }}
+                {% if row['clear'] %}
+                  <label class="check-field config-clear" for="{{ row['clear'].id_for_label }}">
+                    {{ row['clear']() }}
+                    <span>{{ row['clear'].label }}</span>
+                  </label>
+                {% endif %}
+                {% if row['bound'].help_text %}<div class="help">{{ row['bound'].help_text }}</div>{% endif %}
+                {% for error in row['bound'].errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+    <div class="form-actions">
+      <button type="submit" class="btn btn--primary">保存配置</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
