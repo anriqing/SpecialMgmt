@@ -672,6 +672,12 @@ def task_progress(pk):
 
                 return jsonify({"ok": False, "error": error}), 400
             flash(error, "error")
+        except PermissionError as exc:
+            if is_ajax:
+                from flask import jsonify
+
+                return jsonify({"ok": False, "error": str(exc) or "无权操作"}), 403
+            raise
         else:
             if is_ajax:
                 db.session.refresh(task)
@@ -834,7 +840,10 @@ def task_comment_add(pk):
         error = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
         error = error or "无权上传评论图片"
         if is_ajax:
-            return jsonify({"ok": False, "error": error}), 400
+            status_code = 400 if isinstance(exc, ValidationError) else 403
+            return jsonify({"ok": False, "error": error}), status_code
+        if isinstance(exc, PermissionError):
+            raise
         flash(error, "error")
     else:
         message = "回复已发布" if parent is not None else "评论已发布"

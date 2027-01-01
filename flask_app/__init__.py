@@ -100,4 +100,29 @@ def create_app(config_object=None) -> Flask:
             "errors/error.html", code=400, message=exc.message or "请求无效"
         ), 400
 
+    @app.errorhandler(403)
+    def handle_403(exc):
+        from flask import render_template
+
+        return render_template(
+            "errors/error.html", code=403, message="无权访问该页面"
+        ), 403
+
+    @app.errorhandler(404)
+    def handle_404(exc):
+        from flask import render_template
+
+        return render_template(
+            "errors/error.html", code=404, message="页面不存在或已被移除"
+        ), 404
+
+    @app.errorhandler(500)
+    def handle_500(exc):
+        from flask import render_template
+
+        db.session.rollback()
+        return render_template(
+            "errors/error.html", code=500, message="服务器内部错误，请稍后重试"
+        ), 500
+
     return app
