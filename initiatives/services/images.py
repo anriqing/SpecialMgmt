@@ -62,8 +62,9 @@ def validate_image(uploaded_file, *, max_mb=None) -> ImageMeta:
     return ImageMeta(fmt, ALLOWED_IMAGE_FORMATS[fmt], width, height)
 
 
-def make_thumbnail(uploaded_file, *, max_edge=THUMBNAIL_MAX_EDGE) -> ContentFile:
-    validate_image(uploaded_file)
+def make_thumbnail(uploaded_file, *, max_edge=THUMBNAIL_MAX_EDGE, max_mb=None, meta=None) -> ContentFile:
+    if meta is None:
+        validate_image(uploaded_file, max_mb=max_mb)
     try:
         uploaded_file.seek(0)
         with Image.open(uploaded_file) as image:

@@ -196,3 +196,23 @@ class AttachmentServiceTests(TestCase):
             add_comment_images(actor=self.member, comment=comment, files=[png_file()])
         delete_attachments_for_target(comment)
         self.assertFalse(Attachment.objects.filter(pk=attachments[0].pk).exists())
+
+    def test_progress_image_uploader_can_delete_after_task_reassigned(self):
+        log_entry = ActivityLog.objects.create(
+            initiative=self.init,
+            entity_type="task",
+            entity_id=self.task.pk,
+            actor=self.member,
+            action="progress_updated",
+            summary="更新进展",
+            note="带图进展",
+        )
+        attachment = add_progress_images(
+            actor=self.member,
+            activity_log=log_entry,
+            files=[png_file()],
+        )[0]
+        self.task.assignee = self.member2
+        self.task.save(update_fields=["assignee"])
+        delete_attachment(actor=self.member, attachment=attachment)
+        self.assertFalse(Attachment.objects.filter(pk=attachment.pk).exists())

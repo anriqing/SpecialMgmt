@@ -339,3 +339,28 @@ class CommentViewTests(TestCase):
         page = self.client.get(self.detail_url)
         self.assertContains(page, "data-progress-images")
         self.assertContains(page, f"/attachments/{attachment.pk}/preview/")
+
+    def test_archived_task_comment_with_image_returns_json_error(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.init.is_archived = True
+        self.init.save()
+        self.client.force_login(self.member)
+        resp = self.client.post(
+            self.comment_url,
+            {
+                "content": "归档任务带图评论",
+                "parent": "",
+                "next": self.detail_url,
+                "images": [png_upload("归档.png")],
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(resp.json()["ok"])
+        self.assertTrue(resp.json()["error"])
+        self.assertFalse(TaskComment.objects.filter(content="归档任务带图评论").exists())
+        self.assertFalse(Attachment.objects.exists())

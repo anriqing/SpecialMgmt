@@ -1,12 +1,14 @@
 import os
 import shutil
 import tempfile
+from io import BytesIO
 
 from django.contrib.messages import get_messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from PIL import Image
 
 from accounts.models import User
 from initiatives.models import (
@@ -21,9 +23,16 @@ from initiatives.models import (
     TaskStatus,
 )
 from initiatives.services.attachments import add_attachment
+from initiatives.services.comments import add_comment
 from initiatives.services.goals import delete_goal, delete_subgoal
 from initiatives.services.initiatives import create_initiative
 from initiatives.services.tasks import create_task, update_task_progress
+
+
+def png_upload(name="图片.png", size=(24, 16)):
+    buffer = BytesIO()
+    Image.new("RGB", size, (199, 0, 11)).save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
 
 
 class GoalDeletionTests(TestCase):
@@ -125,6 +134,36 @@ class GoalDeletionTests(TestCase):
         other = self._task("非子目标", kind=TaskKind.OTHER)
         with self.assertRaises(ValidationError):
             delete_subgoal(task=other, actor=self.owner)
+
+    def test_delete_subgoal_removes_task_progress_and_comment_image_files(self):
+        subgoal = self._task("带图子目标", goal=self.goal)
+        add_attachment(actor=self.owner, target=subgoal, uploaded_file=png_upload("任务图.png"))
+        update_task_progress(
+            task=subgoal,
+            actor=self.owner,
+            status=TaskStatus.IN_PROGRESS,
+            progress=30,
+            note="带图进展",
+            images=[png_upload("进展图.png")],
+        )
+        add_comment(
+            task=subgoal,
+            actor=self.owner,
+            content="带图评论",
+            images=[png_upload("评论图.png")],
+        )
+        self.assertEqual(Attachment.objects.count(), 3)
+        paths = []
+        for attachment in Attachment.objects.all():
+            paths.append(attachment.file.path)
+            if attachment.thumbnail and attachment.thumbnail.name:
+                paths.append(attachment.thumbnail.path)
+        self.assertTrue(all(os.path.exists(path) for path in paths))
+
+        delete_subgoal(task=subgoal, actor=self.owner)
+
+        self.assertFalse(Attachment.objects.exists())
+        self.assertFalse(any(os.path.exists(path) for path in paths))
 
     def test_goal_list_view_shows_delete_controls_and_member_does_not_see_them(self):
         self._task("页面子目标", goal=self.goal)

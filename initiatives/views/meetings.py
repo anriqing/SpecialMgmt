@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from initiatives.forms import MeetingForm, parse_leftover_rows
 from initiatives.models import Attachment, Initiative, Meeting, TaskKind
+from initiatives.services.attachments import attachment_items_for_target
 from initiatives.services.meetings import save_meeting
 from initiatives.services.permissions import (
     can_delete_attachment,
@@ -89,21 +90,15 @@ def meeting_detail(request, pk):
         Meeting.objects.select_related("initiative", "host"), pk=pk
     )
     initiative = meeting.initiative
-    attachments = [
-        {"attachment": attachment, "can_delete": can_delete_attachment(request.user, attachment)}
-        for attachment in Attachment.objects.filter(
-            content_type=ContentType.objects.get_for_model(meeting),
-            object_id=meeting.pk,
-        )
-        .select_related("uploaded_by")
-        .order_by("-uploaded_at")
-    ]
+    attachments, _ = attachment_items_for_target(meeting, request.user)
     context = {
         "meeting": meeting,
         "initiative": initiative,
         "leftover_tasks": meeting.leftover_tasks.select_related("assignee").order_by("id"),
         "can_edit": can_edit_initiative(request.user, initiative),
         "attachments": attachments,
+        "attachment_images": [item for item in attachments if item["is_image"]],
+        "attachment_files": [item for item in attachments if not item["is_image"]],
         "can_upload_attachment": can_upload_attachment(request.user, meeting),
         "attachment_target_type": "meeting",
         "attachment_target_id": meeting.pk,

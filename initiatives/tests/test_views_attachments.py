@@ -4,11 +4,13 @@ from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from PIL import Image
 from accounts.models import User
 from initiatives.models import (
     ActivityLog,
     Attachment,
+    Meeting,
     Membership,
     Role,
     TaskComment,
@@ -99,6 +101,37 @@ class AttachmentViewTests(TestCase):
         self.client.force_login(self.owner)
         initiative_page = self.client.get(f"/initiatives/{self.init.pk}/")
         self.assertContains(initiative_page, f"/attachments/initiative/{self.init.pk}/upload/")
+
+    def test_initiative_and_meeting_detail_pages_render_existing_attachments(self):
+        self.client.force_login(self.owner)
+        self._upload(
+            self.client,
+            target_type="initiative",
+            obj_id=self.init.pk,
+            name="专项材料.txt",
+        )
+        initiative_att = Attachment.objects.get(original_name="专项材料.txt")
+        meeting = Meeting.objects.create(
+            initiative=self.init,
+            title="附件评审会",
+            held_at=timezone.now(),
+            conclusions="结论",
+            created_by=self.owner,
+        )
+        self._upload(
+            self.client,
+            target_type="meeting",
+            obj_id=meeting.pk,
+            name="会议材料.txt",
+        )
+        meeting_att = Attachment.objects.get(original_name="会议材料.txt")
+
+        initiative_page = self.client.get(f"/initiatives/{self.init.pk}/")
+        self.assertContains(initiative_page, "专项材料.txt")
+        self.assertContains(initiative_page, f"/attachments/{initiative_att.pk}/download/")
+        meeting_page = self.client.get(f"/meetings/{meeting.pk}/")
+        self.assertContains(meeting_page, "会议材料.txt")
+        self.assertContains(meeting_page, f"/attachments/{meeting_att.pk}/download/")
 
     def _upload_image(self, client, name="shot.png"):
         f = SimpleUploadedFile(name, png_bytes(), content_type="image/png")

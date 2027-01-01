@@ -110,6 +110,6 @@ def can_delete_attachment(user, attachment) -> bool:
         return False
     if attachment.uploaded_by_id != user.id:
         return False
-    if isinstance(target, TaskComment):
+    if isinstance(target, (TaskComment, ActivityLog)):
         return True
     return task.assignee_id == user.id

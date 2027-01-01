@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from initiatives.forms import InitiativeCreateForm, InitiativeForm, OwnersForm
 from initiatives.models import Attachment, Goal, Initiative, Meeting, Role, Task, TaskStatus
+from initiatives.services.attachments import attachment_items_for_target
 from initiatives.services.initiatives import (
     create_initiative,
     set_archived,
@@ -134,15 +135,7 @@ def initiative_detail(request, pk):
         .select_related("user")
         .order_by("user__display_name", "user__username")
     ]
-    attachments = [
-        {"attachment": attachment, "can_delete": can_delete_attachment(user, attachment)}
-        for attachment in Attachment.objects.filter(
-            content_type=ContentType.objects.get_for_model(initiative),
-            object_id=initiative.pk,
-        )
-        .select_related("uploaded_by")
-        .order_by("-uploaded_at")
-    ]
+    attachments, _ = attachment_items_for_target(initiative, user)
     activities = _attach_activity_targets(
         list(initiative.activities.select_related("actor")[:10]),
         initiative,
@@ -156,6 +149,8 @@ def initiative_detail(request, pk):
         "leftover_tasks": leftover_tasks,
         "activities": activities,
         "attachments": attachments,
+        "attachment_images": [item for item in attachments if item["is_image"]],
+        "attachment_files": [item for item in attachments if not item["is_image"]],
         "can_upload_attachment": can_upload_attachment(user, initiative),
         "attachment_target_type": "initiative",
         "attachment_target_id": initiative.pk,

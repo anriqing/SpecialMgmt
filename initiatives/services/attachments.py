@@ -4,6 +4,7 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.urls import reverse
 
 from initiatives.models import (
     ActivityLog,
@@ -40,6 +41,36 @@ def resolve_target(target_type: str, object_id: int):
     if model is None:
         return None
     return model.objects.filter(pk=object_id).first()
+
+
+def attachment_items_for_target(target, actor, limit=None):
+    if target is None or getattr(target, "pk", None) is None:
+        return [], 0
+    queryset = (
+        Attachment.objects.filter(
+            content_type=ContentType.objects.get_for_model(target),
+            object_id=target.pk,
+        )
+        .select_related("uploaded_by")
+        .order_by("-uploaded_at")
+    )
+    total = queryset.count()
+    attachments = list(queryset[:limit] if limit is not None else queryset)
+    items = []
+    for attachment in attachments:
+        is_image = attachment.is_image
+        items.append(
+            {
+                "attachment": attachment,
+                "can_delete": can_delete_attachment(actor, attachment),
+                "is_image": is_image,
+                "preview_url": (
+                    reverse("attachment_preview", args=[attachment.pk]) if is_image else ""
+                ),
+                "download_url": reverse("attachment_download", args=[attachment.pk]),
+            }
+        )
+    return items, total
 
 
 def _initiative_of(target):
@@ -83,7 +114,7 @@ def _validate_image_files(files):
         if not uploaded_file:
             continue
         meta = validate_image(uploaded_file, max_mb=_image_max_mb())
-        thumb = make_thumbnail(uploaded_file)
+        thumb = make_thumbnail(uploaded_file, meta=meta)
         prepared.append((uploaded_file, meta, thumb))
     return prepared
 
@@ -131,7 +162,7 @@ def add_attachment(*, actor, target, uploaded_file) -> Attachment:
     thumb = None
     if is_image:
         meta = validate_image(uploaded_file, max_mb=_image_max_mb())
-        thumb = make_thumbnail(uploaded_file)
+        thumb = make_thumbnail(uploaded_file, meta=meta)
         mime_type = meta.mime_type
     else:
         max_bytes = settings.ATTACHMENT_MAX_MB * 1024 * 1024

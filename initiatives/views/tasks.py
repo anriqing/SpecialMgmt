@@ -34,6 +34,7 @@ from initiatives.models import (
     TaskReminder,
     TaskStatus,
 )
+from initiatives.services.attachments import attachment_items_for_target
 from initiatives.services.comments import add_comment, comment_context, toggle_watcher
 from initiatives.services.exports import export_tasks_xlsx
 from initiatives.services.permissions import (
@@ -455,31 +456,7 @@ def _format_datetime(value) -> str:
 
 
 def _attachment_items(request, task, limit=None):
-    queryset = (
-        Attachment.objects.filter(
-            content_type=ContentType.objects.get_for_model(task),
-            object_id=task.pk,
-        )
-        .select_related("uploaded_by")
-        .order_by("-uploaded_at")
-    )
-    total = queryset.count()
-    attachments = list(queryset[:limit] if limit is not None else queryset)
-    items = []
-    for attachment in attachments:
-        is_image = attachment.is_image
-        items.append(
-            {
-                "attachment": attachment,
-                "can_delete": can_delete_attachment(request.user, attachment),
-                "is_image": is_image,
-                "preview_url": (
-                    reverse("attachment_preview", args=[attachment.pk]) if is_image else ""
-                ),
-                "download_url": reverse("attachment_download", args=[attachment.pk]),
-            }
-        )
-    return items, total
+    return attachment_items_for_target(task, request.user, limit=limit)
 
 
 def _drawer_context(request, task, limit: int) -> dict:
@@ -730,8 +707,9 @@ def task_comment_add(request, pk):
             parent=parent,
             images=request.FILES.getlist("images"),
         )
-    except ValidationError as exc:
-        error = "; ".join(exc.messages)
+    except (ValidationError, PermissionDenied) as exc:
+        error = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+        error = error or "无权上传评论图片"
         if is_ajax:
             return JsonResponse({"ok": False, "error": error}, status=400)
         messages.error(request, error)

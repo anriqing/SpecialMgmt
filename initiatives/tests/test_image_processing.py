@@ -51,3 +51,11 @@ class ImageProcessingTests(SimpleTestCase):
         thumb_image = Image.open(BytesIO(thumb.read()))
         self.assertLessEqual(max(thumb_image.size), 480)
         self.assertEqual(thumb_image.size, (480, 240))
+
+    def test_make_thumbnail_respects_custom_max_mb(self):
+        from initiatives.services.images import make_thumbnail
+
+        data = image_bytes((40, 25)) + b"\0" * (6 * 1024 * 1024)
+        uploaded = SimpleUploadedFile("big.png", data, content_type="image/png")
+        thumb = make_thumbnail(uploaded, max_mb=10)
+        self.assertIsNotNone(thumb)

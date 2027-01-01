@@ -1,8 +1,9 @@
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 
-from initiatives.models import Attachment, Goal, Task, TaskKind
+from initiatives.models import ActivityLog, Attachment, Goal, Task, TaskComment, TaskKind
 from initiatives.services.history import human_diff, log_activity
 from initiatives.services.permissions import can_edit_initiative
 
@@ -66,15 +67,34 @@ def update_goal(*, goal, actor, title, description) -> Goal:
 def _detach_and_remove_attachments(task_ids):
     if not task_ids:
         return []
-    content_type = ContentType.objects.get_for_model(Task)
-    attachments = list(
-        Attachment.objects.filter(content_type=content_type, object_id__in=task_ids)
+    log_ids = list(
+        ActivityLog.objects.filter(
+            entity_type="task",
+            entity_id__in=task_ids,
+        ).values_list("id", flat=True)
     )
-    files = [
-        (attachment.file.storage, attachment.file.name)
-        for attachment in attachments
-        if attachment.file and attachment.file.name
-    ]
+    comment_ids = list(
+        TaskComment.objects.filter(task_id__in=task_ids).values_list("id", flat=True)
+    )
+    task_ct = ContentType.objects.get_for_model(Task)
+    query = Q(content_type=task_ct, object_id__in=task_ids)
+    if log_ids:
+        query |= Q(
+            content_type=ContentType.objects.get_for_model(ActivityLog),
+            object_id__in=log_ids,
+        )
+    if comment_ids:
+        query |= Q(
+            content_type=ContentType.objects.get_for_model(TaskComment),
+            object_id__in=comment_ids,
+        )
+    attachments = list(Attachment.objects.filter(query))
+    files = []
+    for attachment in attachments:
+        if attachment.file and attachment.file.name:
+            files.append((attachment.file.storage, attachment.file.name))
+        if attachment.thumbnail and attachment.thumbnail.name:
+            files.append((attachment.thumbnail.storage, attachment.thumbnail.name))
     if attachments:
         Attachment.objects.filter(pk__in=[attachment.pk for attachment in attachments]).delete()
     return files
