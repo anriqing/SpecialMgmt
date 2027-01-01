@@ -61,6 +61,10 @@ def attachment_upload_to(instance, filename):
     return f"attachments/{datetime.now():%Y/%m}/{uuid.uuid4().hex}_{safe_name}"
 
 
+def attachment_thumbnail_upload_to(instance, filename):
+    return f"attachments/thumbnails/{datetime.now():%Y/%m}/{uuid.uuid4().hex}.png"
+
+
 class Initiative(models.Model):
     name = models.CharField("专项名称", max_length=200)
     background = models.TextField("背景说明", blank=True)
@@ -364,6 +368,15 @@ class Attachment(models.Model):
         on_delete=models.PROTECT,
         related_name="uploaded_attachments",
         verbose_name="上传人",
+    )
+    is_image = models.BooleanField("是否图片", default=False)
+    width = models.PositiveIntegerField("图片宽度", null=True, blank=True)
+    height = models.PositiveIntegerField("图片高度", null=True, blank=True)
+    thumbnail = models.ImageField(
+        "缩略图",
+        upload_to=attachment_thumbnail_upload_to,
+        max_length=255,
+        blank=True,
     )
     uploaded_at = models.DateTimeField("上传时间", auto_now_add=True)
 

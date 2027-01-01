@@ -1,15 +1,38 @@
-from initiatives.models import Initiative, Meeting, Role, Task, TaskStatus
+from initiatives.models import (
+    ActivityLog,
+    Initiative,
+    Meeting,
+    Role,
+    Task,
+    TaskComment,
+    TaskStatus,
+)
 
 
 def _is_authenticated(user) -> bool:
     return bool(user is not None and getattr(user, "is_authenticated", False))
 
 
+def resolve_task_for_target(target):
+    if isinstance(target, Task):
+        return target
+    if isinstance(target, ActivityLog):
+        if target.entity_type != "task":
+            return None
+        return Task.objects.select_related("initiative").filter(pk=target.entity_id).first()
+    if isinstance(target, TaskComment):
+        return target.task
+    return None
+
+
 def _initiative_of(target):
     if isinstance(target, Initiative):
         return target
-    if isinstance(target, Task):
+    if isinstance(target, ActivityLog):
         return target.initiative
+    task = resolve_task_for_target(target)
+    if task is not None:
+        return task.initiative
     if isinstance(target, Meeting):
         return target.initiative
     return None
@@ -55,6 +78,17 @@ def can_upload_attachment(user, target) -> bool:
         return False
     if can_edit_initiative(user, initiative):
         return True
+    if isinstance(target, ActivityLog):
+        task = resolve_task_for_target(target)
+        return task is not None and can_update_task_progress(user, task)
+    if isinstance(target, TaskComment):
+        task = resolve_task_for_target(target)
+        return bool(
+            task is not None
+            and _is_authenticated(user)
+            and not initiative.is_archived
+            and task.status != TaskStatus.CANCELLED
+        )
     return (
         isinstance(target, Task)
         and _is_authenticated(user)
@@ -71,9 +105,11 @@ def can_delete_attachment(user, attachment) -> bool:
         return False
     if can_edit_initiative(user, initiative):
         return True
-    return (
-        isinstance(target, Task)
-        and _is_authenticated(user)
-        and attachment.uploaded_by_id == user.id
-        and target.assignee_id == user.id
-    )
+    task = resolve_task_for_target(target)
+    if task is None or not _is_authenticated(user):
+        return False
+    if attachment.uploaded_by_id != user.id:
+        return False
+    if isinstance(target, TaskComment):
+        return True
+    return task.assignee_id == user.id

@@ -1,15 +1,39 @@
 import os
 import shutil
 import tempfile
+from io import BytesIO
 from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from PIL import Image
 from accounts.models import User
-from initiatives.models import ActivityLog, Attachment, Initiative, Membership, Role, TaskKind
-from initiatives.services.attachments import add_attachment, delete_attachment, resolve_target
+from initiatives.models import (
+    ActivityLog,
+    Attachment,
+    Initiative,
+    Membership,
+    Role,
+    TaskComment,
+    TaskKind,
+)
+from initiatives.services.attachments import (
+    add_attachment,
+    add_comment_images,
+    add_progress_images,
+    delete_attachment,
+    delete_attachments_for_target,
+    resolve_target,
+    resolve_task_for_target,
+)
 from initiatives.services.tasks import create_task
+
+
+def png_file(name="图片.png", size=(30, 20)):
+    buffer = BytesIO()
+    Image.new("RGB", size, (199, 0, 11)).save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
 
 
 class AttachmentServiceTests(TestCase):
@@ -88,3 +112,87 @@ class AttachmentServiceTests(TestCase):
         self.assertFalse(Attachment.objects.exists())
         leftovers = [f for _, _, files in os.walk(self.tmp) for f in files]
         self.assertEqual(leftovers, [])
+
+    def test_image_attachment_saves_metadata_and_thumbnail(self):
+        att = add_attachment(actor=self.owner, target=self.task, uploaded_file=png_file())
+        self.assertTrue(att.is_image)
+        self.assertEqual((att.width, att.height), (30, 20))
+        self.assertEqual(att.mime_type, "image/png")
+        self.assertTrue(att.thumbnail.name)
+        self.assertTrue(os.path.exists(att.thumbnail.path))
+        thumb_path = att.thumbnail.path
+        file_path = att.file.path
+        delete_attachment(actor=self.owner, attachment=att)
+        self.assertFalse(os.path.exists(file_path))
+        self.assertFalse(os.path.exists(thumb_path))
+
+    def test_non_image_attachment_has_no_image_metadata(self):
+        att = add_attachment(actor=self.owner, target=self.task, uploaded_file=self._file())
+        self.assertFalse(att.is_image)
+        self.assertIsNone(att.width)
+        self.assertIsNone(att.height)
+        self.assertFalse(att.thumbnail)
+
+    def test_fake_image_rejected_without_orphan_files(self):
+        fake = SimpleUploadedFile("fake.png", b"<html>not image</html>", content_type="image/png")
+        with self.assertRaises(ValidationError):
+            add_attachment(actor=self.owner, target=self.task, uploaded_file=fake)
+        self.assertFalse(Attachment.objects.exists())
+        leftovers = [f for _, _, files in os.walk(self.tmp) for f in files]
+        self.assertEqual(leftovers, [])
+
+    def test_progress_images_limit_target_resolution_and_delete_permissions(self):
+        log_entry = ActivityLog.objects.create(
+            initiative=self.init,
+            entity_type="task",
+            entity_id=self.task.pk,
+            actor=self.member,
+            action="progress_updated",
+            summary="更新进展",
+            note="带图进展",
+        )
+        with self.assertRaisesMessage(ValidationError, "最多上传 6 张图片"):
+            add_progress_images(
+                actor=self.member,
+                activity_log=log_entry,
+                files=[png_file(f"{i}.png") for i in range(7)],
+            )
+        self.assertFalse(Attachment.objects.exists())
+        attachments = add_progress_images(
+            actor=self.member,
+            activity_log=log_entry,
+            files=[png_file("1.png"), png_file("2.png")],
+        )
+        self.assertEqual(len(attachments), 2)
+        self.assertEqual(resolve_target("activity_log", log_entry.pk), log_entry)
+        self.assertEqual(resolve_target("comment", 999999), None)
+        self.assertEqual(resolve_task_for_target(log_entry), self.task)
+        other = add_attachment(actor=self.owner, target=self.task, uploaded_file=self._file())
+        with self.assertRaises(PermissionDenied):
+            add_progress_images(
+                actor=self.member2,
+                activity_log=log_entry,
+                files=[png_file("3.png")],
+            )
+        with self.assertRaises(PermissionDenied):
+            delete_attachment(actor=self.member2, attachment=attachments[0])
+        delete_attachment(actor=self.member, attachment=attachments[0])
+        self.assertFalse(Attachment.objects.filter(pk=attachments[0].pk).exists())
+        self.assertFalse(os.path.exists(attachments[0].file.path))
+        self.assertFalse(os.path.exists(attachments[0].thumbnail.path))
+        delete_attachments_for_target(log_entry)
+        self.assertFalse(Attachment.objects.filter(pk=attachments[1].pk).exists())
+        self.assertTrue(Attachment.objects.filter(pk=other.pk).exists())
+
+    def test_comment_images_require_authenticated_non_archived_context(self):
+        comment = TaskComment.objects.create(task=self.task, author=self.member, content="带图评论")
+        attachments = add_comment_images(actor=self.member, comment=comment, files=[png_file()])
+        self.assertEqual(len(attachments), 1)
+        self.assertEqual(resolve_target("comment", comment.pk), comment)
+        self.assertEqual(resolve_task_for_target(comment), self.task)
+        self.init.is_archived = True
+        self.init.save()
+        with self.assertRaises(PermissionDenied):
+            add_comment_images(actor=self.member, comment=comment, files=[png_file()])
+        delete_attachments_for_target(comment)
+        self.assertFalse(Attachment.objects.filter(pk=attachments[0].pk).exists())
