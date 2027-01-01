@@ -52,6 +52,7 @@ def create_app(config_object=None) -> Flask:
     from flask_app import models  # noqa: F401  (register SQLAlchemy metadata)
     from flask_app.context_processors import register_context_processors
     from flask_app.errors import ValidationError
+    from flask_app.views.attachments import attachments_bp
     from flask_app.views.auth import auth_bp
     from flask_app.views.config import config_bp
     from flask_app.views.goals import goals_bp
@@ -62,6 +63,7 @@ def create_app(config_object=None) -> Flask:
     from flask_app.views.users import users_bp
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(attachments_bp)
     app.register_blueprint(users_bp)
     app.register_blueprint(config_bp)
     app.register_blueprint(initiatives_bp)

@@ -663,6 +663,7 @@ def task_progress(pk):
                 status=form.status.data,
                 progress=form.progress.data,
                 note=form.note.data or "",
+                images=request.files.getlist("images"),
             )
         except ValidationError as exc:
             error = "; ".join(exc.messages)

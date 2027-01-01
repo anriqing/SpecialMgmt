@@ -18,6 +18,11 @@
           <div class="tl-note-text">{{ entry.note|highlight_mentions|replace('\n', '<br>'|safe) }}</div>
         </div>
       {% endif %}
+      {% if entry.progress_images %}
+        {% set images = entry.progress_images %}
+        {% set group = entry.progress_image_group|default('timeline') %}
+        {% include "initiatives/_image_grid.html" %}
+      {% endif %}
       {% if entry.changes %}
         <ul class="tl-changes">
           {% for change in entry.changes %}

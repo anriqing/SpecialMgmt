@@ -72,6 +72,36 @@
       </div>
     </main>
   </div>
+  <dialog class="drawer-dialog" id="task-drawer" aria-label="任务更新抽屉">
+    <div class="drawer-shell" data-task-drawer-content>
+      <div class="drawer-top">
+        <div class="drawer-kicker"><span class="tag tag--kind">任务</span></div>
+        <button type="button" class="drawer-close" data-drawer-close aria-label="关闭任务抽屉">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="drawer-scroll"><p class="empty drawer-loading">正在加载任务…</p></div>
+    </div>
+  </dialog>
+  <dialog class="image-lightbox" id="image-lightbox" aria-label="图片预览">
+    <div class="image-lightbox__shell">
+      <div class="image-lightbox__bar">
+        <span class="image-lightbox__title" data-lightbox-title></span>
+        <button type="button" class="image-lightbox__close" data-lightbox-close data-dialog-close aria-label="关闭图片预览">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <div class="image-lightbox__stage">
+        <button type="button" class="image-lightbox__nav" data-lightbox-prev aria-label="上一张">‹</button>
+        <img class="image-lightbox__image" data-lightbox-image src="" alt="">
+        <button type="button" class="image-lightbox__nav" data-lightbox-next aria-label="下一张">›</button>
+      </div>
+      <div class="image-lightbox__foot">
+        <a class="image-lightbox__download" data-lightbox-download href="#" target="_blank" rel="noopener">下载原图</a>
+        <span class="image-lightbox__count" data-lightbox-count></span>
+      </div>
+    </div>
+  </dialog>
 {% else %}
   {% block auth_content %}{% endblock %}
 {% endif %}

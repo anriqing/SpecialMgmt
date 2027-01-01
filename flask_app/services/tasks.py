@@ -6,6 +6,7 @@ from flask_app.errors import ValidationError
 from flask_app.extensions import db
 from flask_app.models import Goal, Meeting, Priority, Task, TaskKind, TaskStatus, User
 from flask_app.models.common import utcnow
+from flask_app.services.attachments import add_progress_images
 from flask_app.services.history import human_diff, log_activity
 from flask_app.services.members import ensure_member
 from flask_app.services.notifications import (
@@ -357,8 +358,9 @@ def update_task_progress(*, task, actor, status, progress, note="", images=(), _
     task.status = new_status
     task.progress = new_progress
     task.completed_at = new_completed_at
+    images = list(images or [])
     try:
-        log_activity(
+        log_entry = log_activity(
             initiative=task.initiative,
             actor=actor,
             entity=task,
@@ -367,6 +369,13 @@ def update_task_progress(*, task, actor, status, progress, note="", images=(), _
             changes=changes,
             note=note,
         )
+        if images:
+            add_progress_images(
+                actor=actor,
+                activity_log=log_entry,
+                files=images,
+                _commit=False,
+            )
         if _commit:
             db.session.commit()
         else:
@@ -379,7 +388,9 @@ def update_task_progress(*, task, actor, status, progress, note="", images=(), _
     if note and note.strip():
         mentioned = find_mentioned_users(task, note)
         mentioned_ids = {user.id for user in mentioned}
-        send_mention_notifications(task=task, actor=actor, note=note)
+        send_mention_notifications(
+            task=task, actor=actor, note=note, image_count=len(images)
+        )
     actor_label = actor.label if actor is not None else "系统"
     progress_text = note.strip() if note and note.strip() else "状态或进度有更新"
     notify_task_watchers(
@@ -389,5 +400,6 @@ def update_task_progress(*, task, actor, status, progress, note="", images=(), _
         heading="任务进展有更新",
         intro=f"{actor_label} 更新了任务「{task.title}」的进展：\n{progress_text}",
         exclude_user_ids=mentioned_ids,
+        image_count=len(images),
     )
     return task

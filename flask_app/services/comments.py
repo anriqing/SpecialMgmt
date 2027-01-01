@@ -3,6 +3,7 @@
 from flask_app.errors import ValidationError
 from flask_app.extensions import db
 from flask_app.models import TaskComment
+from flask_app.services.attachments import add_comment_images
 from flask_app.services.notifications import (
     find_mentioned_users,
     notify_task_watchers,
@@ -32,6 +33,11 @@ def add_comment(*, task, actor, content, parent=None, images=()):
         db.session.add(comment)
         if not any(user.id == actor.id for user in task.watchers):
             task.watchers.append(actor)
+        db.session.flush()
+        if images:
+            add_comment_images(
+                actor=actor, comment=comment, files=images, _commit=False
+            )
         db.session.commit()
     except Exception:
         db.session.rollback()

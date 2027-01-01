@@ -36,6 +36,11 @@
             <button type="button" class="link-button" data-comment-reply data-comment-id="{{ comment.id }}" data-comment-author="{% if comment.author %}{{ comment.author.label }}{% else %}成员{% endif %}">回复</button>
           </div>
           <div class="comment-content">{{ comment.content|highlight_mentions }}</div>
+          {% if comment.images %}
+            {% set images = comment.images %}
+            {% set group = comment.image_group %}
+            {% include "initiatives/_image_grid.html" %}
+          {% endif %}
           {% if comment.reply_items %}
             <ol class="comment-replies">
               {% for reply in comment.reply_items %}
@@ -47,6 +52,11 @@
                     <button type="button" class="link-button" data-comment-reply data-comment-id="{{ reply.id }}" data-comment-author="{% if reply.author %}{{ reply.author.label }}{% else %}成员{% endif %}">回复</button>
                   </div>
                   <div class="comment-content">{{ reply.content|highlight_mentions }}</div>
+                  {% if reply.images %}
+                    {% set images = reply.images %}
+                    {% set group = reply.image_group %}
+                    {% include "initiatives/_image_grid.html" %}
+                  {% endif %}
                 </li>
               {% endfor %}
             </ol>
