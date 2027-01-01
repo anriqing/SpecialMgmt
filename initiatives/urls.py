@@ -3,12 +3,14 @@ from django.urls import path
 from .views import attachments as attachment_views
 from .views import goals as goal_views
 from .views import initiatives as initiative_views
+from .views import insights as insight_views
 from .views import meetings as meeting_views
 from .views import members as member_views
 from .views import tasks as task_views
 
 urlpatterns = [
     path("", initiative_views.initiative_list, name="initiative_list"),
+    path("overview/", insight_views.overview, name="overview"),
     path("initiatives/new/", initiative_views.initiative_create, name="initiative_create"),
     path("initiatives/<int:pk>/", initiative_views.initiative_detail, name="initiative_detail"),
     path("initiatives/<int:pk>/edit/", initiative_views.initiative_edit, name="initiative_edit"),

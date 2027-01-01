@@ -3511,3 +3511,60 @@ input[type="file"]::file-selector-button:hover { background: var(--surface-sunke
 .calendar-task--done .calendar-task__dot { background: var(--ok); }
 .calendar-task--cancelled { border-left-color: var(--ink-300); background: var(--ink-50); color: var(--ink-400); text-decoration: line-through; }
 .calendar-task--cancelled .calendar-task__dot { background: var(--ink-300); }
+
+/* ---------- 轻量统计与管理视图 ---------- */
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.metric-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em; color: var(--ink-300); }
+.metric-value { font-family: var(--display); font-size: 28px; font-weight: 600; line-height: 1.1; color: var(--ink-900); font-variant-numeric: tabular-nums; }
+.metric-hint { font-size: 10px; color: var(--ink-400); }
+.metric-card--danger .metric-value { color: var(--err); }
+.metric-card--warning .metric-value { color: var(--warn); }
+.metric-card--ok .metric-value { color: var(--ok); }
+
+.overview-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
+}
+.overview-columns > .sheet { margin-bottom: 0; }
+.insight-initiative-name { display: inline-block; font-weight: 600; color: var(--ink-900); }
+.insight-initiative-name:hover { color: var(--accent); }
+.insight-sub { margin-top: 2px; font-family: var(--mono); font-size: 10px; color: var(--ink-400); }
+.insight-meter { max-width: 150px; }
+.insight-task-title {
+  display: block;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.insight-task-title:hover { color: var(--accent); }
+.insight-table td .stamp, .insight-table td .tag { margin-left: 3px; }
+.attention-table td:first-child { max-width: 300px; }
+
+@media (max-width: 1120px) {
+  .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .overview-columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

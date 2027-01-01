@@ -25,6 +25,10 @@
           <svg class="icon" aria-hidden="true"><use href="#i-tasks"/></svg>
           <span>我的任务</span>
         </a>
+        <a class="rail-link{% if nav_section == 'overview' %} is-active{% endif %}" href="/overview/"{% if nav_section == 'overview' %} aria-current="page"{% endif %}>
+          <svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>
+          <span>统计与管理</span>
+        </a>
         {% if user.is_staff %}
           <div class="rail-label">管理</div>
           <a class="rail-link{% if nav_section == 'users' %} is-active{% endif %}" href="/manage/users/"{% if nav_section == 'users' %} aria-current="page"{% endif %}>
