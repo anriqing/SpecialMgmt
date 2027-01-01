@@ -1,4 +1,5 @@
-from datetime import timedelta
+import calendar
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -138,22 +139,117 @@ def _filtered_tasks(initiative, params):
     return queryset
 
 
+def _parse_calendar_month(raw):
+    text = (raw or "").strip()
+    if text:
+        try:
+            year_text, month_text = text.split("-", 1)
+            year = int(year_text)
+            month = int(month_text)
+            if 2000 <= year <= 2100 and 1 <= month <= 12:
+                return year, month
+        except (TypeError, ValueError):
+            pass
+    today = timezone.localdate()
+    return today.year, today.month
+
+
+def _calendar_query(request, year, month):
+    params = request.GET.copy()
+    params["view"] = "calendar"
+    params["month"] = f"{year}-{month:02d}"
+    params.pop("page", None)
+    return params.urlencode()
+
+
 @login_required
 def task_list(request, pk):
     initiative = get_object_or_404(Initiative, pk=pk)
     queryset = _filtered_tasks(initiative, request.GET)
-    paginator = Paginator(queryset, TASK_LIST_PAGE_SIZE)
-    page_obj = paginator.get_page(request.GET.get("page"))
-    filters = dict(request.GET.items())
+    current_view = _param(request.GET, "view")
+    if current_view not in ("list", "board", "calendar"):
+        current_view = "list"
+
+    filter_params = request.GET.copy()
+    for key in ("view", "page", "month"):
+        filter_params.pop(key, None)
+    filter_query = filter_params.urlencode()
+
     context = {
         "initiative": initiative,
-        "page_obj": page_obj,
-        "tasks": page_obj.object_list,
-        "filters": filters,
+        "filters": dict(request.GET.items()),
         "assignee_options": active_user_queryset(),
         "goal_options": initiative.goals.all(),
         "can_edit": can_edit_initiative(request.user, initiative),
+        "current_view": current_view,
+        "filter_query": filter_query,
     }
+
+    if current_view == "list":
+        paginator = Paginator(queryset, TASK_LIST_PAGE_SIZE)
+        page_obj = paginator.get_page(request.GET.get("page"))
+        context.update(
+            {
+                "page_obj": page_obj,
+                "tasks": page_obj.object_list,
+                "result_count": paginator.count,
+                "calendar_month_param": "",
+            }
+        )
+    else:
+        tasks = list(queryset[:500])
+        context.update({"page_obj": None, "tasks": tasks, "result_count": len(tasks)})
+
+    if current_view == "board":
+        board_map = {value: [] for value, _ in TaskStatus.choices}
+        for task in context["tasks"]:
+            task.board_can_update = can_update_task_progress(request.user, task)
+            board_map.setdefault(task.status, []).append(task)
+        context["board_columns"] = [
+            {"value": value, "label": label, "tasks": board_map.get(value, [])}
+            for value, label in TaskStatus.choices
+        ]
+        context["calendar_month_param"] = ""
+
+    if current_view == "calendar":
+        year, month = _parse_calendar_month(_param(request.GET, "month"))
+        today = timezone.localdate()
+        tasks_by_day = {}
+        undated_count = 0
+        for task in context["tasks"]:
+            if task.due_date is None:
+                undated_count += 1
+                continue
+            tasks_by_day.setdefault(task.due_date, []).append(task)
+        weeks = []
+        for week in calendar.Calendar(firstweekday=0).monthdatescalendar(year, month):
+            cells = []
+            for day in week:
+                cells.append(
+                    {
+                        "date": day,
+                        "in_month": day.month == month,
+                        "is_today": day == today,
+                        "tasks": tasks_by_day.get(day, []),
+                    }
+                )
+            weeks.append(cells)
+        first_day = date(year, month, 1)
+        prev_month = first_day - timedelta(days=1)
+        next_month = (first_day.replace(day=28) + timedelta(days=4)).replace(day=1)
+        month_param = f"{year}-{month:02d}"
+        context.update(
+            {
+                "calendar_weeks": weeks,
+                "calendar_weekdays": ["一", "二", "三", "四", "五", "六", "日"],
+                "calendar_month_label": f"{year}年{month}月",
+                "calendar_prev_query": _calendar_query(request, prev_month.year, prev_month.month),
+                "calendar_next_query": _calendar_query(request, next_month.year, next_month.month),
+                "calendar_month_param": month_param,
+                "calendar_undated_count": undated_count,
+            }
+        )
+
     return render(request, "initiatives/task_list.html", context)
 
 

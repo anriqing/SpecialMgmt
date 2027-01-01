@@ -13,7 +13,7 @@
       <span>任务列表</span>
     </nav>
     <h1 class="page-title">任务列表</h1>
-    <p class="page-sub">筛选、查看并更新该专项的全部任务；点击任务即可在侧边抽屉中更新</p>
+    <p class="page-sub">筛选、查看并更新该专项的全部任务；支持列表、看板与日历视图，点击任务即可在侧边抽屉中更新</p>
   </div>
   <div class="page-actions">
     {% if can_edit %}
@@ -24,8 +24,19 @@
   </div>
 </div>
 
+<div class="tabs task-view-tabs" aria-label="任务视图">
+  <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}view=list" class="{% if current_view == 'list' %}is-active{% endif %}"{% if current_view == 'list' %} aria-current="page"{% endif %}>列表</a>
+  <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}view=board" class="{% if current_view == 'board' %}is-active{% endif %}"{% if current_view == 'board' %} aria-current="page"{% endif %}>看板</a>
+  <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}view=calendar" class="{% if current_view == 'calendar' %}is-active{% endif %}"{% if current_view == 'calendar' %} aria-current="page"{% endif %}>日历</a>
+  <span class="task-view-count">共 {{ result_count }} 项</span>
+</div>
+
 <section class="sheet filter-bar">
   <form method="get" action="{% url 'task_list' initiative.pk %}" class="filter-grid" data-auto-filter>
+    <input type="hidden" name="view" value="{{ current_view }}">
+    {% if current_view == "calendar" and calendar_month_param %}
+      <input type="hidden" name="month" value="{{ calendar_month_param }}">
+    {% endif %}
     <div class="mini-field">
       <label for="filter_kind">类型</label>
       <select name="kind" id="filter_kind">
@@ -85,106 +96,201 @@
         <span>仅看临期</span>
       </label>
       <span class="filter-live-hint">更改条件后自动筛选</span>
-      <span class="filter-result-count">共 {{ page_obj.paginator.count }} 项</span>
+      <span class="filter-result-count">共 {{ result_count }} 项</span>
       <noscript><button type="submit" class="btn btn--primary btn--sm">筛选</button></noscript>
-      <a class="btn btn--ghost btn--sm" href="{% url 'task_list' initiative.pk %}">重置</a>
+      <a class="btn btn--ghost btn--sm" href="{% url 'task_list' initiative.pk %}?view={{ current_view }}{% if current_view == 'calendar' and calendar_month_param %}&amp;month={{ calendar_month_param }}{% endif %}">重置</a>
     </div>
   </form>
 </section>
 
-<section class="sheet">
-  {% if tasks %}
-    <div class="table-wrap">
-      <table class="ledger task-table">
-        <thead>
-          <tr>
-            <th class="task-col-title">任务</th>
-            <th class="task-col-assignee">负责人</th>
-            <th class="task-col-due">截止日期</th>
-            <th class="task-col-priority">优先级</th>
-            <th class="task-col-status">状态</th>
-            <th class="task-col-progress">进度</th>
-            <th class="task-col-updated">更新时间</th>
-            <th class="task-col-action"><span class="sr-only">操作</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for task in tasks %}
-            <tr class="task-row" data-task-drawer data-task-row="{{ task.pk }}" data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}">
-              <td class="task-col-title">
-                <a class="task-row-title" href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
-                <div class="task-row-sub">
-                  <span class="tag tag--kind">{{ task.get_kind_display }}</span>
-                  {% if task.goal %}<span class="task-row-goal" title="{{ task.goal.title }}">目标：{{ task.goal.title }}</span>{% endif %}
-                  {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
+{% if current_view == "list" %}
+  <section class="sheet">
+    {% if tasks %}
+      <div class="table-wrap">
+        <table class="ledger task-table">
+          <thead>
+            <tr>
+              <th class="task-col-title">任务</th>
+              <th class="task-col-assignee">负责人</th>
+              <th class="task-col-due">截止日期</th>
+              <th class="task-col-priority">优先级</th>
+              <th class="task-col-status">状态</th>
+              <th class="task-col-progress">进度</th>
+              <th class="task-col-updated">更新时间</th>
+              <th class="task-col-action"><span class="sr-only">操作</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for task in tasks %}
+              <tr class="task-row" data-task-drawer data-task-row="{{ task.pk }}" data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}">
+                <td class="task-col-title">
+                  <a class="task-row-title" href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
+                  <div class="task-row-sub">
+                    <span class="tag tag--kind">{{ task.get_kind_display }}</span>
+                    {% if task.goal %}<span class="task-row-goal" title="{{ task.goal.title }}">目标：{{ task.goal.title }}</span>{% endif %}
+                    {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
+                  </div>
+                </td>
+                <td>
+                  {% if task.assignee %}
+                    <span class="person">
+                      <span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label|slice:":1" }}</span>
+                      <span class="person-name" title="{{ task.assignee.label }}">{{ task.assignee.label }}</span>
+                    </span>
+                  {% else %}
+                    <span class="is-muted">—</span>
+                  {% endif %}
+                </td>
+                <td class="is-num{% if task.is_overdue %} is-danger{% endif %}">
+                  {% if task.due_date %}{{ task.due_date|date:"Y-m-d" }}{% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if task.priority == "high" %}
+                    <span class="tag tag--high">{{ task.get_priority_display }}</span>
+                  {% elif task.priority == "medium" %}
+                    <span class="tag tag--medium">{{ task.get_priority_display }}</span>
+                  {% else %}
+                    <span class="tag tag--low">{{ task.get_priority_display }}</span>
+                  {% endif %}
+                </td>
+                <td><span class="stamp stamp--{{ task.status }}" data-row-status>{{ task.get_status_display }}</span></td>
+                <td>
+                  <div class="meter-row task-meter">
+                    <div class="meter{% if task.is_overdue %} meter--overdue{% endif %}">
+                      <span style="width: {{ task.progress }}%" data-row-meter></span>
+                    </div>
+                    <span class="meter-val" data-row-progress>{{ task.progress }}%</span>
+                  </div>
+                </td>
+                <td class="is-num is-muted" data-row-updated>{{ task.updated_at|date:"Y-m-d H:i" }}</td>
+                <td class="task-cell-action">
+                  <button type="button" class="icon-btn" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="打开任务">
+                    <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty">暂无符合条件的任务</p>
+    {% endif %}
+  </section>
+
+  {% if page_obj.has_other_pages %}
+    <nav class="pager" aria-label="任务分页">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">上一页</a>
+      {% else %}
+        <span class="is-disabled">上一页</span>
+      {% endif %}
+      {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+          <span class="is-current" aria-current="page">{{ num }}</span>
+        {% else %}
+          <a href="?page={{ num }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">{{ num }}</a>
+        {% endif %}
+      {% endfor %}
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">下一页</a>
+      {% else %}
+        <span class="is-disabled">下一页</span>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% elif current_view == "board" %}
+  <div class="board-scroll">
+    <p class="board-feedback" data-board-feedback hidden></p>
+    <div class="task-board" data-board-root>
+      {% for column in board_columns %}
+        <section class="board-column" data-board-column="{{ column.value }}">
+          <header class="board-column__head">
+            <span class="board-column__title"><i class="dot dot--{{ column.value }}" aria-hidden="true"></i>{{ column.label }}</span>
+            <span class="board-column__count" data-board-count>{{ column.tasks|length }}</span>
+          </header>
+          <div class="board-cards" data-board-cards>
+            {% for task in column.tasks %}
+              <article class="board-card" draggable="{% if task.board_can_update %}true{% else %}false{% endif %}" data-board-task-id="{{ task.pk }}" data-task-row="{{ task.pk }}" data-status="{{ task.status }}" data-progress="{{ task.progress }}" data-update-url="{% url 'task_progress' task.pk %}" data-task-title="{{ task.title }}"{% if task.board_can_update %} title="拖动卡片可切换状态"{% endif %}>
+                <div class="board-card__top">
+                  <div class="board-card__tags">
+                    <span class="tag tag--kind">{{ task.get_kind_display }}</span>
+                    {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
+                  </div>
+                  <button type="button" class="icon-btn" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="打开任务">
+                    <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
+                  </button>
                 </div>
-              </td>
-              <td>
-                {% if task.assignee %}
-                  <span class="person">
-                    <span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label|slice:":1" }}</span>
-                    <span class="person-name" title="{{ task.assignee.label }}">{{ task.assignee.label }}</span>
-                  </span>
-                {% else %}
-                  <span class="is-muted">—</span>
-                {% endif %}
-              </td>
-              <td class="is-num{% if task.is_overdue %} is-danger{% endif %}">
-                {% if task.due_date %}{{ task.due_date|date:"Y-m-d" }}{% else %}—{% endif %}
-              </td>
-              <td>
-                {% if task.priority == "high" %}
-                  <span class="tag tag--high">{{ task.get_priority_display }}</span>
-                {% elif task.priority == "medium" %}
-                  <span class="tag tag--medium">{{ task.get_priority_display }}</span>
-                {% else %}
-                  <span class="tag tag--low">{{ task.get_priority_display }}</span>
-                {% endif %}
-              </td>
-              <td><span class="stamp stamp--{{ task.status }}" data-row-status>{{ task.get_status_display }}</span></td>
-              <td>
-                <div class="meter-row task-meter">
+                <a class="board-card__title" href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
+                {% if task.goal %}<div class="board-card__goal" title="{{ task.goal.title }}">目标：{{ task.goal.title }}</div>{% endif %}
+                <div class="board-card__meta">
+                  {% if task.assignee %}
+                    <span class="person">
+                      <span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label|slice:":1" }}</span>
+                      <span class="person-name">{{ task.assignee.label }}</span>
+                    </span>
+                  {% else %}
+                    <span class="is-muted">未分配</span>
+                  {% endif %}
+                  <span class="is-num{% if task.is_overdue %} is-danger{% endif %}">{% if task.due_date %}{{ task.due_date|date:"m-d" }}{% else %}—{% endif %}</span>
+                  {% if task.priority == "high" %}
+                    <span class="tag tag--high">{{ task.get_priority_display }}</span>
+                  {% elif task.priority == "medium" %}
+                    <span class="tag tag--medium">{{ task.get_priority_display }}</span>
+                  {% else %}
+                    <span class="tag tag--low">{{ task.get_priority_display }}</span>
+                  {% endif %}
+                </div>
+                <div class="meter-row task-meter board-card__progress">
                   <div class="meter{% if task.is_overdue %} meter--overdue{% endif %}">
                     <span style="width: {{ task.progress }}%" data-row-meter></span>
                   </div>
                   <span class="meter-val" data-row-progress>{{ task.progress }}%</span>
                 </div>
-              </td>
-              <td class="is-num is-muted" data-row-updated>{{ task.updated_at|date:"Y-m-d H:i" }}</td>
-              <td class="task-cell-action">
-                <button type="button" class="icon-btn" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="打开任务">
-                  <svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>
-                </button>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+              </article>
+            {% empty %}
+              <p class="board-empty">暂无任务</p>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
     </div>
-  {% else %}
-    <p class="empty">暂无符合条件的任务</p>
-  {% endif %}
-</section>
-
-{% if page_obj.has_other_pages %}
-  <nav class="pager" aria-label="任务分页">
-    {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">上一页</a>
-    {% else %}
-      <span class="is-disabled">上一页</span>
-    {% endif %}
-    {% for num in page_obj.paginator.page_range %}
-      {% if num == page_obj.number %}
-        <span class="is-current" aria-current="page">{{ num }}</span>
-      {% else %}
-        <a href="?page={{ num }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">{{ num }}</a>
-      {% endif %}
-    {% endfor %}
-    {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}{% for key, value in request.GET.items %}{% if key != "page" %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endif %}{% endfor %}">下一页</a>
-    {% else %}
-      <span class="is-disabled">下一页</span>
-    {% endif %}
-  </nav>
+  </div>
+{% else %}
+  <section class="sheet calendar-sheet">
+    <div class="sheet-head calendar-head">
+      <div class="calendar-nav">
+        <a class="btn btn--outline btn--sm" href="?{{ calendar_prev_query }}" aria-label="上个月">‹ 上月</a>
+        <h2 class="calendar-month">{{ calendar_month_label }}</h2>
+        <a class="btn btn--outline btn--sm" href="?{{ calendar_next_query }}" aria-label="下个月">下月 ›</a>
+      </div>
+      <span class="sheet-sub">
+        {% if calendar_undated_count %}另有 {{ calendar_undated_count }} 项任务未设置截止日期 · {% endif %}点击任务可在抽屉中更新
+      </span>
+    </div>
+    <div class="calendar-scroll">
+      <div class="calendar-grid">
+        {% for weekday in calendar_weekdays %}<div class="calendar-weekday">周{{ weekday }}</div>{% endfor %}
+        {% for week in calendar_weeks %}
+          {% for cell in week %}
+            <div class="calendar-cell{% if not cell.in_month %} is-outside{% endif %}{% if cell.is_today %} is-today{% endif %}">
+              <div class="calendar-day">
+                <span>{{ cell.date|date:"j" }}</span>
+                {% if cell.is_today %}<em>今天</em>{% endif %}
+              </div>
+              <div class="calendar-tasks">
+                {% for task in cell.tasks %}
+                  <a class="calendar-task calendar-task--{{ task.status }}" href="{% url 'task_detail' task.pk %}" data-task-drawer data-drawer-url="{% url 'task_drawer' task.pk %}?next={{ request.get_full_path|urlencode }}" title="{{ task.title }}｜{{ task.get_status_display }}｜{% if task.assignee %}{{ task.assignee.label }}{% else %}未分配{% endif %}">
+                    <span class="calendar-task__dot" aria-hidden="true"></span>
+                    <span class="calendar-task__title">{{ task.title }}</span>
+                  </a>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+  </section>
 {% endif %}
 {% endblock %}

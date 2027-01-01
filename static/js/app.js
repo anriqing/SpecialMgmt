@@ -805,6 +805,123 @@
     });
   }
 
+  function initBoardView() {
+    var board = document.querySelector('[data-board-root]');
+    if (!board) return;
+    var feedback = document.querySelector('[data-board-feedback]');
+    var dragged = null;
+
+    function showBoardError(message) {
+      if (!feedback) {
+        window.alert(message);
+        return;
+      }
+      feedback.textContent = message || '';
+      feedback.hidden = !message;
+      if (message) {
+        window.setTimeout(function () {
+          feedback.hidden = true;
+          feedback.textContent = '';
+        }, 3200);
+      }
+    }
+
+    function updateColumnState(column) {
+      var cardsContainer = column.querySelector('[data-board-cards]');
+      if (!cardsContainer) return;
+      var count = cardsContainer.querySelectorAll('.board-card').length;
+      var countNode = column.querySelector('[data-board-count]');
+      if (countNode) countNode.textContent = String(count);
+      var empty = cardsContainer.querySelector('.board-empty');
+      if (count === 0 && !empty) {
+        var note = document.createElement('p');
+        note.className = 'board-empty';
+        note.textContent = '暂无任务';
+        cardsContainer.appendChild(note);
+      } else if (count > 0 && empty) {
+        empty.remove();
+      }
+    }
+
+    function moveCard(card, targetColumn, newStatus) {
+      var oldColumn = card.closest('[data-board-column]');
+      var cardsContainer = targetColumn.querySelector('[data-board-cards]');
+      if (!oldColumn || !cardsContainer) return;
+      var currentProgress = parseInt(card.getAttribute('data-progress') || '0', 10) || 0;
+      var progress = newStatus === 'done' ? 100 : currentProgress;
+      var form = new FormData();
+      var csrf = document.querySelector('input[name="csrfmiddlewaretoken"]');
+      if (csrf) form.set('csrfmiddlewaretoken', csrf.value);
+      form.set('status', newStatus);
+      form.set('progress', String(progress));
+      form.set('note', '');
+      form.set('limit', '1');
+      fetchJson(card.getAttribute('data-update-url'), {
+        method: 'POST',
+        body: form,
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+      }).then(function (data) {
+        cardsContainer.appendChild(card);
+        card.setAttribute('data-status', data.status);
+        card.setAttribute('data-progress', String(data.progress));
+        card.setAttribute('draggable', data.status === 'cancelled' ? 'false' : 'true');
+        updateBackgroundTaskRow(data);
+        updateColumnState(oldColumn);
+        updateColumnState(targetColumn);
+      }).catch(function (error) {
+        showBoardError(error.message || '状态更新失败，请重试');
+      });
+    }
+
+    board.addEventListener('dragstart', function (event) {
+      var card = event.target.closest('.board-card');
+      if (!card) return;
+      if (card.getAttribute('draggable') !== 'true') {
+        event.preventDefault();
+        return;
+      }
+      dragged = card;
+      card.classList.add('is-dragging');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', card.getAttribute('data-board-task-id') || '');
+    });
+
+    board.addEventListener('dragend', function () {
+      if (dragged) dragged.classList.remove('is-dragging');
+      dragged = null;
+      board.querySelectorAll('.board-column').forEach(function (column) {
+        column.classList.remove('is-drag-over');
+      });
+    });
+
+    board.addEventListener('dragover', function (event) {
+      var column = event.target.closest('[data-board-column]');
+      if (!column || !dragged) return;
+      if (column.getAttribute('data-board-column') === dragged.getAttribute('data-status')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      board.querySelectorAll('.board-column').forEach(function (item) {
+        item.classList.toggle('is-drag-over', item === column);
+      });
+    });
+
+    board.addEventListener('drop', function (event) {
+      var column = event.target.closest('[data-board-column]');
+      if (!column || !dragged) return;
+      event.preventDefault();
+      board.querySelectorAll('.board-column').forEach(function (item) {
+        item.classList.remove('is-drag-over');
+      });
+      var newStatus = column.getAttribute('data-board-column');
+      if (newStatus === dragged.getAttribute('data-status')) return;
+      var card = dragged;
+      dragged = null;
+      card.classList.remove('is-dragging');
+      moveCard(card, column, newStatus);
+    });
+  }
+
   function initGoalDialogs() {
     var goalDialog = document.getElementById('goal-delete-dialog');
     if (goalDialog) {
@@ -856,5 +973,6 @@
   initAutoFilterForms();
   initTimelineFilters();
   initCommentUi();
+  initBoardView();
   initGoalDialogs();
 })();

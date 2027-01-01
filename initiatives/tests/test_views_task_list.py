@@ -81,6 +81,56 @@ class TaskListViewTests(TestCase):
         self.assertContains(resp, 'id="filter_upcoming"')
         self.assertContains(resp, "checked")
 
+    def test_board_view_renders_columns_cards_and_preserves_filters(self):
+        self.client.force_login(self.a)
+        base = f"/initiatives/{self.init.pk}/tasks/"
+        resp = self.client.get(base + "?view=board&status=in_progress")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["current_view"], "board")
+        self.assertEqual(resp.context["result_count"], 1)
+        self.assertContains(resp, 'data-board-root')
+        self.assertContains(resp, 'data-board-column="not_started"')
+        self.assertContains(resp, 'data-board-column="in_progress"')
+        self.assertContains(resp, 'data-board-column="done"')
+        self.assertContains(resp, 'data-board-column="cancelled"')
+        self.assertContains(resp, f'data-board-task-id="{self.t_overdue.pk}"')
+        self.assertContains(resp, 'draggable="true"')
+        self.assertNotContains(resp, f'data-board-task-id="{self.t_planned.pk}"')
+        self.assertContains(resp, f"view=board")
+        self.assertContains(resp, "status=in_progress")
+
+        resp = self.client.get(base + "?view=board")
+        self.assertEqual(sum(len(column["tasks"]) for column in resp.context["board_columns"]), 3)
+        card_permissions = {
+            task.pk: task.board_can_update
+            for column in resp.context["board_columns"]
+            for task in column["tasks"]
+        }
+        self.assertTrue(card_permissions[self.t_overdue.pk])
+        self.assertFalse(card_permissions[self.t_planned.pk])
+
+    def test_calendar_view_renders_month_grid_and_navigation(self):
+        today = timezone.localdate()
+        self.client.force_login(self.a)
+        base = f"/initiatives/{self.init.pk}/tasks/"
+        resp = self.client.get(base + "?view=calendar")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["current_view"], "calendar")
+        self.assertEqual(resp.context["calendar_month_label"], f"{today.year}年{today.month}月")
+        self.assertContains(resp, 'class="calendar-grid"')
+        self.assertContains(resp, "calendar-weekday")
+        self.assertContains(resp, "逾期子目标")
+        self.assertContains(resp, "另有 1 项任务未设置截止日期")
+        self.assertContains(resp, "view=calendar")
+        self.assertContains(resp, "month=")
+        self.assertEqual(resp.context["calendar_undated_count"], 1)
+
+        month_param = resp.context["calendar_month_param"]
+        resp = self.client.get(base + f"?view=calendar&month={month_param}&status=in_progress")
+        self.assertEqual(resp.context["result_count"], 1)
+        self.assertContains(resp, "逾期子目标")
+        self.assertNotContains(resp, "计划任务关键字")
+
     def test_export_respects_filters_and_is_xlsx(self):
         self.client.force_login(self.a)
         resp = self.client.get(f"/initiatives/{self.init.pk}/tasks/export/?status=in_progress")
