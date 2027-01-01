@@ -62,6 +62,35 @@ class TaskDrawerAndReturnFlowTests(TestCase):
         data.update(overrides)
         return data
 
+    def test_drawer_progress_form_and_feed_render_images(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        buffer = BytesIO()
+        Image.new("RGB", (20, 12), (199, 0, 11)).save(buffer, format="PNG")
+        image = SimpleUploadedFile("进展图.png", buffer.getvalue(), content_type="image/png")
+        self.client.force_login(self.member)
+        resp = self.client.post(
+            f"/tasks/{self.task.pk}/progress/",
+            {"status": "in_progress", "progress": 35, "note": "带图进展", "images": [image]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        attachment = Attachment.objects.get()
+        self.assertIn("data-progress-images", data["feed_html"])
+        self.assertIn(f"/attachments/{attachment.pk}/preview/", data["feed_html"])
+
+        page = self.client.get(f"/tasks/{self.task.pk}/drawer/")
+        self.assertContains(page, 'enctype="multipart/form-data"')
+        self.assertContains(page, 'name="images"')
+        self.assertContains(page, "data-image-uploader")
+        self.assertContains(page, "data-progress-images")
+        self.assertContains(page, f"/attachments/{attachment.pk}/preview/")
+        self.assertContains(page, "带图进展")
+
     def test_drawer_shows_image_gallery_for_readonly_user_and_text_files(self):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)

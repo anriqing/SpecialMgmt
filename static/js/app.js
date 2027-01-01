@@ -317,6 +317,7 @@
         var note = form.querySelector('[data-progress-note]');
         if (note) note.value = '';
         clearDraft(form);
+        resetProgressImageUploader(form);
       }
       showFormError(form, '');
     }
@@ -588,6 +589,7 @@
     function hydrateDrawer() {
       initStatusProgressSync(content);
       initDrawerTabs(content);
+      initImageUploaders(content);
       content.querySelectorAll('[data-progress-form]').forEach(initDraft);
       refreshProgressFeed(content);
       var focusTarget = content.querySelector('[data-progress-note], [data-drawer-close]');
@@ -922,6 +924,130 @@
     });
   }
 
+  function resetProgressImageUploader(form) {
+    if (!form) return;
+    form.querySelectorAll('[data-image-uploader]').forEach(function (uploader) {
+      if (typeof uploader._reset === 'function') uploader._reset();
+    });
+  }
+
+  function initImageUploaders(root) {
+    var scope = root || document;
+    scope.querySelectorAll('[data-image-uploader]').forEach(function (uploader) {
+      if (uploader.dataset.imageUploaderReady === '1') return;
+      uploader.dataset.imageUploaderReady = '1';
+      var input = uploader.querySelector('[data-image-input]');
+      var previews = uploader.querySelector('[data-image-previews]');
+      var error = uploader.querySelector('[data-image-error]');
+      var maxImages = parseInt(uploader.getAttribute('data-max-images') || '6', 10) || 6;
+      var files = [];
+
+      function setError(message) {
+        if (!error) return;
+        error.textContent = message || '';
+        error.hidden = !message;
+      }
+
+      function syncInput() {
+        if (!input || typeof DataTransfer === 'undefined') return;
+        var transfer = new DataTransfer();
+        files.forEach(function (file) {
+          transfer.items.add(file);
+        });
+        input.files = transfer.files;
+      }
+
+      function render() {
+        if (!previews) return;
+        previews.innerHTML = '';
+        previews.hidden = files.length === 0;
+        files.forEach(function (file, index) {
+          var tile = document.createElement('div');
+          tile.className = 'image-uploader__item';
+          var image = document.createElement('img');
+          var objectUrl = URL.createObjectURL(file);
+          image.src = objectUrl;
+          image.alt = file.name || '待上传图片';
+          image.addEventListener('load', function () { URL.revokeObjectURL(objectUrl); });
+          var remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'image-uploader__remove';
+          remove.setAttribute('aria-label', '移除图片');
+          remove.textContent = '×';
+          remove.addEventListener('click', function () {
+            files.splice(index, 1);
+            syncInput();
+            render();
+          });
+          tile.appendChild(image);
+          tile.appendChild(remove);
+          previews.appendChild(tile);
+        });
+      }
+
+      function addFiles(fileList) {
+        var incoming = Array.prototype.slice.call(fileList || []);
+        if (!incoming.length) return;
+        setError('');
+        if (files.length + incoming.length > maxImages) {
+          setError('最多上传 ' + maxImages + ' 张图片');
+          incoming = incoming.slice(0, Math.max(0, maxImages - files.length));
+        }
+        incoming.forEach(function (file) {
+          if (file.type === 'image/svg+xml' || (file.type && file.type.indexOf('image/') !== 0)) {
+            setError('仅支持 JPG、PNG、WebP、GIF 图片');
+            return;
+          }
+          if (file.size > 5 * 1024 * 1024) {
+            setError('图片不能超过 5 MB');
+            return;
+          }
+          var duplicate = files.some(function (existing) {
+            return existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified;
+          });
+          if (!duplicate) files.push(file);
+        });
+        syncInput();
+        render();
+      }
+
+      if (input) {
+        input.addEventListener('change', function () {
+          if (input.files && input.files.length) addFiles(input.files);
+        });
+      }
+      uploader.addEventListener('dragover', function (event) {
+        event.preventDefault();
+        uploader.classList.add('is-dragover');
+      });
+      uploader.addEventListener('dragleave', function () {
+        uploader.classList.remove('is-dragover');
+      });
+      uploader.addEventListener('drop', function (event) {
+        event.preventDefault();
+        uploader.classList.remove('is-dragover');
+        addFiles(event.dataTransfer.files);
+      });
+      var form = uploader.closest('form');
+      if (form) {
+        form.addEventListener('paste', function (event) {
+          var pasted = event.clipboardData && event.clipboardData.files;
+          if (pasted && pasted.length) {
+            event.preventDefault();
+            addFiles(pasted);
+          }
+        });
+      }
+      uploader._reset = function () {
+        files = [];
+        if (input) input.value = '';
+        syncInput();
+        render();
+        setError('');
+      };
+    });
+  }
+
   function initImageLightbox() {
     var dialog = document.getElementById('image-lightbox');
     if (!dialog || dialog.dataset.imageLightboxReady === '1') return;
@@ -1046,6 +1172,7 @@
   initTimelineFilters();
   initCommentUi();
   initBoardView();
+  initImageUploaders(document);
   initImageLightbox();
   initGoalDialogs();
 })();

@@ -1,0 +1,7 @@
+<div class="image-uploader" data-image-uploader data-max-images="6">
+  <label class="image-uploader__button" for="{{ input_id }}">添加图片</label>
+  <input type="file" name="images" id="{{ input_id }}" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-image-input>
+  <span class="image-uploader__hint">最多 6 张，单张最大 5 MB；支持拖拽或粘贴截图</span>
+  <div class="image-uploader__previews" data-image-previews hidden></div>
+  <div class="field-error" data-image-error hidden></div>
+</div>

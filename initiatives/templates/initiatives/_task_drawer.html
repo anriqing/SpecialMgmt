@@ -10,7 +10,7 @@
   <div class="drawer-panel" data-drawer-panel="progress">
     {% if can_update %}
       <section class="drawer-compose">
-        <form method="post" action="{% url 'task_progress' task.pk %}" class="task-drawer-form" data-progress-form data-task-id="{{ task.pk }}" data-task-title="{{ task.title }}" data-progress-submit-url="{% url 'task_progress' task.pk %}" data-progress-feed-url="{% url 'task_progress_feed' task.pk %}" novalidate>
+        <form method="post" action="{% url 'task_progress' task.pk %}" enctype="multipart/form-data" class="task-drawer-form" data-progress-form data-task-id="{{ task.pk }}" data-task-title="{{ task.title }}" data-progress-submit-url="{% url 'task_progress' task.pk %}" data-progress-feed-url="{% url 'task_progress_feed' task.pk %}" novalidate>
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ return_to }}">
           <input type="hidden" name="limit" value="{{ progress_limit }}" data-progress-limit-input>
@@ -26,6 +26,10 @@
             <div class="field field--wide">
               <label for="{{ progress_form.note.id_for_label }}">进展说明</label>
               <textarea name="note" id="{{ progress_form.note.id_for_label }}" rows="3" placeholder="本次完成了什么？下一步计划？是否有风险或阻塞？" data-progress-note>{{ progress_form.note.value|default:'' }}</textarea>
+            </div>
+            <div class="field field--wide">
+              <label>图片</label>
+              {% include "initiatives/_image_uploader.html" with input_id="drawer_progress_images" %}
             </div>
           </div>
           {% if mention_users %}

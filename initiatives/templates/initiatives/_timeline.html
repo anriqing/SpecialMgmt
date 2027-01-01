@@ -18,6 +18,9 @@
             <div class="tl-note-text">{{ entry.note|highlight_mentions|linebreaksbr }}</div>
           </div>
         {% endif %}
+        {% if entry.progress_images %}
+          {% include "initiatives/_image_grid.html" with images=entry.progress_images group=entry.progress_image_group %}
+        {% endif %}
         {% if entry.changes %}
           <ul class="tl-changes">
             {% for change in entry.changes %}

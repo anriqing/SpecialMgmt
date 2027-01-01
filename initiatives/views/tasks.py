@@ -275,10 +275,11 @@ def task_detail(request, pk):
     )
     initiative = task.initiative
     can_edit = can_edit_task(request.user, task)
-    timeline = (
+    timeline = _annotate_progress_images(
         ActivityLog.objects.filter(entity_type="task", entity_id=task.pk)
         .select_related("actor")
-        .order_by("-created_at", "-id")
+        .order_by("-created_at", "-id"),
+        "timeline",
     )
     attachments, _ = _attachment_items(request, task)
     context = {
@@ -320,6 +321,35 @@ def _parse_progress_limit(raw, default=TASK_DRAWER_PROGRESS_PAGE_SIZE) -> int:
     return max(1, min(value, TASK_DRAWER_PROGRESS_MAX))
 
 
+def _annotate_progress_images(entries, group_prefix: str):
+    entries = list(entries)
+    log_ids = [entry.pk for entry in entries]
+    images_by_log = {}
+    if log_ids:
+        content_type = ContentType.objects.get_for_model(ActivityLog)
+        attachments = (
+            Attachment.objects.filter(
+                content_type=content_type,
+                object_id__in=log_ids,
+                is_image=True,
+            )
+            .select_related("uploaded_by")
+            .order_by("uploaded_at", "id")
+        )
+        for attachment in attachments:
+            images_by_log.setdefault(attachment.object_id, []).append(
+                {
+                    "attachment": attachment,
+                    "preview_url": reverse("attachment_preview", args=[attachment.pk]),
+                    "download_url": reverse("attachment_download", args=[attachment.pk]),
+                }
+            )
+    for entry in entries:
+        entry.progress_images = images_by_log.get(entry.pk, [])
+        entry.progress_image_group = f"{group_prefix}-{entry.pk}"
+    return entries
+
+
 def _progress_groups(entries):
     today = timezone.localdate()
     yesterday = today - timedelta(days=1)
@@ -356,7 +386,7 @@ def _progress_feed_data(task, limit: int) -> dict:
         .order_by("-created_at", "-id")
     )
     total_count = queryset.count()
-    entries = list(queryset[:limit])
+    entries = _annotate_progress_images(queryset[:limit], "drawer")
     loaded_count = len(entries)
     return {
         "progress_groups": _progress_groups(entries),

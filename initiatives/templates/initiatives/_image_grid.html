@@ -1,0 +1,9 @@
+{% if images %}
+  <div class="progress-image-grid" data-progress-images>
+    {% for image in images %}
+      <a class="progress-image-tile" href="{{ image.preview_url }}?size=full" data-image-preview data-preview-title="{{ image.attachment.original_name }}" data-download-url="{{ image.download_url }}" data-preview-group="{{ group }}" title="预览 {{ image.attachment.original_name }}">
+        <img src="{{ image.preview_url }}" alt="{{ image.attachment.original_name }}" loading="lazy">
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}

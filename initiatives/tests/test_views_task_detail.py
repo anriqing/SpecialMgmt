@@ -68,6 +68,39 @@ class TaskDetailViewTests(TestCase):
         self.assertContains(resp, f"/attachments/{text_att.pk}/download/")
         self.assertContains(resp, 'id="image-lightbox"')
 
+    def test_detail_progress_form_and_timeline_render_images(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        update_task_progress(
+            task=self.task,
+            actor=self.member,
+            status=TaskStatus.IN_PROGRESS,
+            progress=40,
+            note="带图进展说明",
+            images=[png_upload("进展截图.png")],
+        )
+        update_task_progress(
+            task=self.task,
+            actor=self.member,
+            status=TaskStatus.IN_PROGRESS,
+            progress=45,
+            note="纯文字进展",
+        )
+        attachment = Attachment.objects.get()
+        self.client.force_login(self.member)
+        resp = self.client.get(f"/tasks/{self.task.pk}/")
+        self.assertContains(resp, 'enctype="multipart/form-data"')
+        self.assertContains(resp, 'name="images"')
+        self.assertContains(resp, "multiple")
+        self.assertContains(resp, "data-image-uploader")
+        self.assertContains(resp, "data-progress-images")
+        self.assertContains(resp, f"/attachments/{attachment.pk}/preview/")
+        self.assertContains(resp, "带图进展说明")
+        self.assertContains(resp, "纯文字进展")
+
     def test_timeline_highlights_action_entities_note_and_changes(self):
         update_task_progress(
             task=self.task,
