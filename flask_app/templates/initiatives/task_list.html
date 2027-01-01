@@ -83,9 +83,9 @@
         <thead><tr><th>任务</th><th>负责人</th><th>截止日期</th><th>优先级</th><th>状态</th><th>进度</th><th>更新时间</th><th><span class="sr-only">操作</span></th></tr></thead>
         <tbody>
           {% for task in tasks %}
-            <tr class="task-row" data-task-drawer data-task-row="{{ task.id }}" data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}">
+            <tr class="task-row" data-task-drawer data-task-row="{{ task.id }}" data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}">
               <td>
-                <a class="task-row-title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
+                <a class="task-row-title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
                 <div class="task-row-sub"><span class="tag tag--kind">{{ task.kind_label }}</span>{% if task.goal %}<span class="task-row-goal" title="{{ task.goal.title }}">目标：{{ task.goal.title }}</span>{% endif %}{% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}</div>
               </td>
               <td>{% if task.assignee %}<span class="person"><span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label[:1] }}</span><span class="person-name" title="{{ task.assignee.label }}">{{ task.assignee.label }}</span></span>{% else %}<span class="is-muted">—</span>{% endif %}</td>
@@ -94,7 +94,7 @@
               <td><span class="stamp stamp--{{ task.status }}" data-row-status>{{ task.status_label }}</span></td>
               <td><div class="meter-row task-meter"><div class="meter{% if task.is_overdue %} meter--overdue{% endif %}"><span style="width: {{ task.progress }}%" data-row-meter></span></div><span class="meter-val" data-row-progress>{{ task.progress }}%</span></div></td>
               <td class="is-num is-muted" data-row-updated>{{ task.updated_at|datefmt('Y-m-d H:i') }}</td>
-              <td class="task-cell-action"><button type="button" class="icon-btn" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="打开任务">编辑</button></td>
+              <td class="task-cell-action"><button type="button" class="icon-btn" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="打开任务">编辑</button></td>
             </tr>
           {% endfor %}
         </tbody>
@@ -118,8 +118,8 @@
           <div class="board-cards" data-board-cards>
             {% for task in column['tasks'] %}
               <article class="board-card" draggable="{% if task.board_can_update %}true{% else %}false{% endif %}" data-board-task-id="{{ task.id }}" data-task-row="{{ task.id }}" data-status="{{ task.status }}" data-progress="{{ task.progress }}" data-update-url="/tasks/{{ task.id }}/progress/" data-task-title="{{ task.title }}">
-                <div class="board-card__top"><div class="board-card__tags"><span class="tag tag--kind">{{ task.kind_label }}</span>{% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}</div><button type="button" class="icon-btn" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」">编辑</button></div>
-                <a class="board-card__title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
+                <div class="board-card__top"><div class="board-card__tags"><span class="tag tag--kind">{{ task.kind_label }}</span>{% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}</div><button type="button" class="icon-btn" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}" aria-label="更新任务「{{ task.title }}」">编辑</button></div>
+                <a class="board-card__title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
                 {% if task.goal %}<div class="board-card__goal">目标：{{ task.goal.title }}</div>{% endif %}
                 <div class="board-card__meta">{% if task.assignee %}<span class="person"><span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label[:1] }}</span><span class="person-name">{{ task.assignee.label }}</span></span>{% else %}<span class="is-muted">未分配</span>{% endif %}<span class="is-num{% if task.is_overdue %} is-danger{% endif %}">{% if task.due_date %}{{ task.due_date|datefmt('m-d') }}{% else %}—{% endif %}</span><span class="tag tag--{{ task.priority }}">{{ task.priority_label }}</span></div>
                 <div class="meter-row task-meter board-card__progress"><div class="meter{% if task.is_overdue %} meter--overdue{% endif %}"><span style="width: {{ task.progress }}%" data-row-meter></span></div><span class="meter-val" data-row-progress>{{ task.progress }}%</span></div>
@@ -150,7 +150,7 @@
             <div class="calendar-day"><span>{{ cell['date'].day }}</span>{% if cell['is_today'] %}<em>今天</em>{% endif %}</div>
             <div class="calendar-tasks">
               {% for task in cell['tasks'] %}
-                <a class="calendar-task calendar-task--{{ task.status }}" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" title="{{ task.title }}"><span class="calendar-task__dot" aria-hidden="true"></span><span class="calendar-task__title">{{ task.title }}</span></a>
+                <a class="calendar-task calendar-task--{{ task.status }}" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}" title="{{ task.title }}"><span class="calendar-task__dot" aria-hidden="true"></span><span class="calendar-task__title">{{ task.title }}</span></a>
               {% endfor %}
             </div>
           </div>

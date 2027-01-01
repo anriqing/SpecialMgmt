@@ -92,7 +92,7 @@
           <tbody>
             {% for task in attention_tasks %}
               <tr data-task-row="{{ task.id }}">
-                <td><a class="insight-task-title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a></td>
+                <td><a class="insight-task-title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}" title="{{ task.title }}">{{ task.title }}</a></td>
                 <td class="is-muted"><a href="{{ url_for('initiatives.initiative_detail', pk=task.initiative.id) }}">{{ task.initiative.name }}</a></td>
                 <td>{% if task.assignee %}{{ task.assignee.label }}{% else %}—{% endif %}</td>
                 <td class="is-num{% if task.insight_due_state == 'overdue' %} is-danger{% endif %}">{{ task.due_date|datefmt('Y-m-d') }} {% if task.insight_due_state == "overdue" %}<span class="stamp stamp--overdue">逾期</span>{% else %}<span class="tag tag--medium">即将到期</span>{% endif %}</td>

@@ -8,8 +8,8 @@
     </nav>
     <h1 class="cover-title">{{ initiative.name }}</h1>
     <div class="cover-meta">
-      {% if initiative.start_date %}<span>开始 {{ initiative.start_date|datefmt('Y.m.d') }}</span>{% endif %}
-      {% if initiative.end_date %}<span>计划完成 {{ initiative.end_date|datefmt('Y.m.d') }}</span>{% endif %}
+      {% if initiative.start_date %}<span>开始 {{ initiative.start_date|datefmt('%Y.%m.%d') }}</span>{% endif %}
+      {% if initiative.end_date %}<span>计划完成 {{ initiative.end_date|datefmt('%Y.%m.%d') }}</span>{% endif %}
       {% if owners %}<span>Owner：{% for owner in owners %}{{ owner.label }}{% if not loop.last %}、{% endif %}{% endfor %}</span>{% endif %}
     </div>
     <div class="cover-bg">
@@ -73,7 +73,7 @@
           {% for task in leftover_tasks %}
             <li class="row-item" data-task-row="{{ task.id }}">
               <div class="row-main task-row-main">
-                <a class="row-title task-row-title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
+                <a class="row-title task-row-title" href="/tasks/{{ task.id }}/" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}" title="{{ task.title }}">{{ task.title }}</a>
                 <div class="row-meta task-row-meta">
                   {% if task.assignee %}<span class="person"><span class="avatar avatar--sm" aria-hidden="true">{{ task.assignee.label[:1] }}</span><span>{{ task.assignee.label }}</span></span>{% endif %}
                   <span class="tag tag--kind">{{ task.kind_label }}</span>
@@ -85,7 +85,7 @@
               <div class="row-side">
                 <span class="stamp stamp--{{ task.status }}" data-row-status>{{ task.status_label }}</span>
                 {% if task.is_overdue %}<span class="stamp stamp--overdue">逾期</span>{% endif %}
-                <button type="button" class="icon-btn" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="更新任务">编辑</button>
+                <button type="button" class="icon-btn" data-task-drawer data-drawer-url="/tasks/{{ task.id }}/drawer/?next={{ request.full_path.rstrip('?')|urlencode }}" aria-label="更新任务「{{ task.title }}」" title="更新任务">编辑</button>
               </div>
             </li>
           {% endfor %}

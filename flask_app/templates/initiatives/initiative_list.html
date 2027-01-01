@@ -84,7 +84,7 @@
         <div class="initiative-foot">
           <span>
             {% if initiative.start_date or initiative.end_date %}
-              {{ initiative.start_date|datefmt('Y.m.d') if initiative.start_date else '…' }} — {{ initiative.end_date|datefmt('Y.m.d') if initiative.end_date else '…' }}
+              {{ initiative.start_date|datefmt('%Y.%m.%d') if initiative.start_date else '…' }} — {{ initiative.end_date|datefmt('%Y.%m.%d') if initiative.end_date else '…' }}
             {% else %}
               未设起止日期
             {% endif %}
