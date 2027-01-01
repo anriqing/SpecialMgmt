@@ -49,5 +49,7 @@ def create_app(config_object=None) -> Flask:
         app.config["WTF_CSRF_ENABLED"] = False
 
     init_extensions(app)
+    from flask_app import models  # noqa: F401  (register SQLAlchemy metadata)
+
     register_filters(app)
     return app
