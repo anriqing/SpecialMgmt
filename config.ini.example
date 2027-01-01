@@ -17,6 +17,8 @@ SQLITE_PATH=data/db.sqlite3
 MEDIA_ROOT=media
 # 附件大小上限（MB）
 ATTACHMENT_MAX_MB=20
+# 图片大小上限（MB）；仅支持 JPG/PNG/WebP/GIF，单条进展或评论最多 6 张
+IMAGE_MAX_MB=5
 # 默认提醒：任务到期前多少天提醒一次（任务级自定义提醒在任务详情/抽屉中设置）
 REMINDER_DAYS_BEFORE=3
 

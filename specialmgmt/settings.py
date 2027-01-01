@@ -143,6 +143,7 @@ LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "login"
 
 ATTACHMENT_MAX_MB = _cfg_int("django", "ATTACHMENT_MAX_MB", 20)
+IMAGE_MAX_MB = _cfg_int("django", "IMAGE_MAX_MB", 5)
 REMINDER_DAYS_BEFORE = _cfg_int("django", "REMINDER_DAYS_BEFORE", 3)
 
 EMAIL_ENABLED = _cfg_bool("email", "EMAIL_ENABLED", False)
