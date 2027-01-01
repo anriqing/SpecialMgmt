@@ -17,6 +17,10 @@
 # 可选：每天 07:00 从 LDAP 同步用户（仅 config.ini 中 LDAP_ENABLED=true 时生效，否则命令会提示并跳过）
 # 0 7 * * * cd /opt/specialmgmt && .venv/bin/python manage.py sync_ldap_users >> /var/log/specialmgmt-ldap-sync.log 2>&1
 
+# Flask 迁移后替换为以下命令（切换前保持注释）：
+# */10 * * * * cd /opt/specialmgmt && .venv/bin/flask --app flask_app send-reminders >> /var/log/specialmgmt-reminders.log 2>&1
+# 0 7 * * * cd /opt/specialmgmt && .venv/bin/flask --app flask_app sync-ldap-users >> /var/log/specialmgmt-ldap-sync.log 2>&1
+
 # 每天 02:30 备份 SQLite 数据库（按日期命名，便于保留历史）
 30 2 * * * cd /opt/specialmgmt && mkdir -p backup && sqlite3 data/db.sqlite3 ".backup 'backup/db-$(date +\%F).sqlite3'"
 

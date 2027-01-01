@@ -72,6 +72,9 @@ def create_app(config_object=None) -> Flask:
 
     register_filters(app)
     register_context_processors(app)
+    from flask_app.cli import register_cli
+
+    register_cli(app)
 
     @app.errorhandler(PermissionError)
     def handle_permission_error(exc):

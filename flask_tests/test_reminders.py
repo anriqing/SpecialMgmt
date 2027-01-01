@@ -155,3 +155,143 @@ def test_reminder_context_default_and_presets(reminder_world, monkeypatch):
     assert context["reminder_min_at"] == "2026-12-27T09:00"
     assert "截止日 18:00" in context["reminder_note"]
     assert reminder_context(task, world["member"])["can_manage_reminders"] is False
+
+
+# ---- send_reminders engine tests ----
+
+from flask_app.extensions import mail
+from flask_app.models.common import utcnow
+from flask_app.services.accounts import create_user
+from flask_app.services.notifications import send_reminders
+from flask_app.services.reminders import _naive_utc
+from flask_app.services.tasks import update_task
+
+
+def _send_task(world, title, due, assignee=None, status=TaskStatus.IN_PROGRESS):
+    task = Task(
+        initiative=world["initiative"],
+        kind=TaskKind.OTHER,
+        title=title,
+        due_date=due,
+        assignee=assignee,
+        status=status,
+        progress=0,
+        created_by=world["owner"],
+    )
+    db.session.add(task)
+    db.session.commit()
+    return task
+
+
+def test_default_reminder_sends_once_at_three_days_before_deadline(reminder_world, migrated_app, monkeypatch):
+    world = reminder_world
+    monkeypatch.setitem(migrated_app.config, "EMAIL_ENABLED", True)
+    monkeypatch.setitem(migrated_app.config, "REMINDER_DAYS_BEFORE", 3)
+    monkeypatch.setitem(migrated_app.config, "SITE_URL", "http://sm.internal:8000")
+    task = _send_task(world, "默认提醒任务", TODAY + timedelta(days=3), world["member"])
+    assert default_reminder_time(task) == at(TODAY, 18, 0)
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY, 17, 0)) == 0
+        assert outbox == []
+        assert send_reminders(now=at(TODAY, 18, 5)) == 1
+        assert [m.recipients for m in outbox] == [["member@example.com"]]
+        assert "截止前 3 天" in outbox[0].subject
+        assert "#eef1f5" in outbox[0].html
+        reminder = db.session.scalar(db.select(TaskReminder).where(TaskReminder.task_id == task.id))
+        assert reminder.offset_minutes == 3 * 24 * 60
+        assert reminder.sent_at is not None
+        assert send_reminders(now=at(TODAY, 19, 0)) == 0
+        assert len(outbox) == 1
+
+
+def test_multiple_relative_absolute_and_absolute_without_due_date(reminder_world, migrated_app, monkeypatch):
+    world = reminder_world
+    monkeypatch.setitem(migrated_app.config, "EMAIL_ENABLED", True)
+    monkeypatch.setitem(migrated_app.config, "REMINDER_DAYS_BEFORE", 3)
+    monkeypatch.setitem(migrated_app.config, "SITE_URL", "http://sm.internal:8000")
+    task = _send_task(world, "多提醒任务", TODAY + timedelta(days=10), world["member"])
+    db.session.add_all(
+        [
+            TaskReminder(task=task, offset_minutes=5 * 24 * 60),
+            TaskReminder(task=task, offset_minutes=24 * 60),
+            TaskReminder(task=task, remind_at=utcnow() + timedelta(days=6)),
+        ]
+    )
+    db.session.commit()
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY + timedelta(days=5), 18, 5)) == 1
+        assert "截止前 5 天" in outbox[0].subject
+        assert send_reminders(now=at(TODAY + timedelta(days=9), 18, 5)) == 1
+        assert "截止前 1 天" in outbox[1].subject
+        assert send_reminders(now=at(TODAY + timedelta(days=9), 19, 0)) == 0
+    assert db.session.scalar(
+        db.select(db.func.count()).select_from(TaskReminder).where(
+            TaskReminder.task_id == task.id, TaskReminder.sent_at.is_not(None)
+        )
+    ) >= 2
+
+    no_due = _send_task(world, "无截止日期任务", None, world["member"])
+    db.session.add(TaskReminder(task=no_due, remind_at=_naive_utc(at(TODAY, 9, 0))))
+    db.session.commit()
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY, 9, 5)) == 1
+        assert outbox[0].recipients == ["member@example.com"]
+
+
+def test_overdue_daily_dedupe_unassigned_owners_and_excluded_states(reminder_world, migrated_app, monkeypatch):
+    world = reminder_world
+    monkeypatch.setitem(migrated_app.config, "EMAIL_ENABLED", True)
+    monkeypatch.setitem(migrated_app.config, "REMINDER_DAYS_BEFORE", 3)
+    monkeypatch.setitem(migrated_app.config, "SITE_URL", "http://sm.internal:8000")
+    owner2 = create_user("owner2", password="x", email="owner2@example.com")
+    db_session = db.session
+    db_session.add(Membership(initiative_id=world["initiative"].id, user_id=owner2.id, role=Role.OWNER))
+    db_session.commit()
+    overdue = _send_task(world, "逾期的任务", TODAY - timedelta(days=1), world["member"])
+    db_session.add(TaskReminder(task=overdue, offset_minutes=24 * 60))
+    db_session.commit()
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY, 10, 0)) == 1
+        assert outbox[0].recipients == ["member@example.com"]
+        assert "已逾期" in outbox[0].subject
+        db_session.refresh(overdue)
+        assert overdue.overdue_reminded_on == TODAY
+        assert send_reminders(now=at(TODAY, 11, 0)) == 0
+        assert len(outbox) == 1
+        assert send_reminders(now=at(TODAY + timedelta(days=1), 10, 0)) == 1
+        assert len(outbox) == 2
+
+    unassigned = _send_task(world, "无主任务", TODAY + timedelta(days=3), None)
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY + timedelta(days=2), 18, 5)) == 3
+        assert sorted(m.recipients[0] for m in outbox) == sorted(
+            ["member@example.com", "owner@example.com", "owner2@example.com"]
+        )
+        assert send_reminders(now=at(TODAY + timedelta(days=2), 18, 10)) == 0
+
+    done = _send_task(world, "已完成", TODAY - timedelta(days=1), world["member"], TaskStatus.DONE)
+    cancelled = _send_task(world, "已取消", TODAY - timedelta(days=1), world["member"], TaskStatus.CANCELLED)
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY + timedelta(days=2), 18, 5)) == 0
+        assert outbox == []
+
+    monkeypatch.setitem(migrated_app.config, "EMAIL_ENABLED", False)
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY + timedelta(days=5), 18, 5)) == 0
+        assert outbox == []
+
+
+def test_due_date_change_reschedules_relative_reminders(reminder_world, migrated_app, monkeypatch):
+    world = reminder_world
+    monkeypatch.setitem(migrated_app.config, "EMAIL_ENABLED", True)
+    monkeypatch.setitem(migrated_app.config, "REMINDER_DAYS_BEFORE", 3)
+    monkeypatch.setitem(migrated_app.config, "SITE_URL", "http://sm.internal:8000")
+    task = _send_task(world, "改期任务", TODAY + timedelta(days=3), world["member"])
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY, 18, 5)) == 1
+    update_task(task=task, actor=world["owner"], due_date=TODAY + timedelta(days=5))
+    reminder = db.session.scalar(db.select(TaskReminder).where(TaskReminder.task_id == task.id))
+    assert reminder.sent_at is None
+    with mail.record_messages() as outbox:
+        assert send_reminders(now=at(TODAY + timedelta(days=2), 18, 5)) == 1
+        assert outbox[0].recipients == ["member@example.com"]
