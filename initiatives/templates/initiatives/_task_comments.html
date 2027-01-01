@@ -10,7 +10,7 @@
     {% endif %}
   </div>
 
-  <form method="post" action="{% url 'task_comment_add' task.pk %}" class="comment-form" data-comment-form novalidate>
+  <form method="post" action="{% url 'task_comment_add' task.pk %}" enctype="multipart/form-data" class="comment-form" data-comment-form novalidate>
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ comment_return_to }}">
     <input type="hidden" name="parent" value="" data-comment-parent>
@@ -30,6 +30,15 @@
         </div>
       </div>
     {% endif %}
+    <div class="comment-images-field">
+      <div class="image-uploader" data-image-uploader data-max-images="6">
+        <label class="image-uploader__button" for="comment_images_{{ comment_scope|default:'page' }}_{{ task.pk }}">添加图片</label>
+        <input type="file" name="images" id="comment_images_{{ comment_scope|default:'page' }}_{{ task.pk }}" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-image-input>
+        <span class="image-uploader__hint">最多 6 张，单张最大 5 MB；支持拖拽或粘贴截图</span>
+        <div class="image-uploader__previews" data-image-previews hidden></div>
+        <div class="field-error" data-image-error hidden></div>
+      </div>
+    </div>
     <div class="field-error" data-comment-error hidden></div>
     <div class="comment-form__actions">
       <button type="submit" class="btn btn--primary btn--sm" data-comment-submit>发表评论</button>
@@ -47,6 +56,9 @@
             <button type="button" class="link-button" data-comment-reply data-comment-id="{{ comment.pk }}" data-comment-author="{% if comment.author %}{{ comment.author.label }}{% else %}成员{% endif %}">回复</button>
           </div>
           <div class="comment-content">{{ comment.content|highlight_mentions|linebreaksbr }}</div>
+          {% if comment.images %}
+            {% include "initiatives/_image_grid.html" with images=comment.images group=comment.image_group %}
+          {% endif %}
           {% if comment.reply_items %}
             <ol class="comment-replies">
               {% for reply in comment.reply_items %}
@@ -58,6 +70,9 @@
                     <button type="button" class="link-button" data-comment-reply data-comment-id="{{ reply.pk }}" data-comment-author="{% if reply.author %}{{ reply.author.label }}{% else %}成员{% endif %}">回复</button>
                   </div>
                   <div class="comment-content">{{ reply.content|highlight_mentions|linebreaksbr }}</div>
+                  {% if reply.images %}
+                    {% include "initiatives/_image_grid.html" with images=reply.images group=reply.image_group %}
+                  {% endif %}
                 </li>
               {% endfor %}
             </ol>

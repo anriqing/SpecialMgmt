@@ -1,16 +1,28 @@
+import os
+import shutil
+import tempfile
 from datetime import timedelta
+from io import BytesIO
 
 from django.core import mail
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from accounts.models import User
-from initiatives.models import TaskComment, TaskKind, TaskStatus
+from initiatives.models import Attachment, TaskComment, TaskKind, TaskStatus
 from initiatives.services.comments import add_comment, toggle_watcher
 from initiatives.services.initiatives import create_initiative
 from initiatives.services.tasks import create_task, update_task, update_task_progress
+
+
+def png_upload(name="评论图.png", size=(20, 12)):
+    buffer = BytesIO()
+    Image.new("RGB", size, (199, 0, 11)).save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
 
 
 class CommentServiceTests(TestCase):
@@ -60,6 +72,52 @@ class CommentServiceTests(TestCase):
         self.assertFalse(toggle_watcher(task=self.task, user=self.owner))
         self.assertFalse(self.task.watchers.filter(pk=self.owner.pk).exists())
 
+    def test_comment_with_image_creates_comment_target_attachment(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        comment = add_comment(
+            task=self.task,
+            actor=self.member,
+            content="带图评论",
+            images=[png_upload()],
+        )
+        attachment = Attachment.objects.get()
+        self.assertTrue(attachment.is_image)
+        self.assertIsInstance(attachment.target, TaskComment)
+        self.assertEqual(attachment.object_id, comment.pk)
+        self.assertTrue(os.path.exists(attachment.file.path))
+        self.assertTrue(os.path.exists(attachment.thumbnail.path))
+
+    def test_comment_images_validation_rolls_back_comment_and_files(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        with self.assertRaisesMessage(ValidationError, "最多上传 6 张图片"):
+            add_comment(
+                task=self.task,
+                actor=self.member,
+                content="不应保存",
+                images=[png_upload(f"{i}.png") for i in range(7)],
+            )
+        with self.assertRaises(ValidationError):
+            add_comment(
+                task=self.task,
+                actor=self.member,
+                content="不应保存",
+                images=[
+                    png_upload("ok.png"),
+                    SimpleUploadedFile("fake.png", b"<html>bad</html>", content_type="image/png"),
+                ],
+            )
+        self.assertFalse(TaskComment.objects.filter(task=self.task, content="不应保存").exists())
+        self.assertFalse(Attachment.objects.exists())
+        self.assertEqual([f for _, _, files in os.walk(tmp) for f in files], [])
+
 
 @override_settings(
     EMAIL_ENABLED=True,
@@ -94,6 +152,28 @@ class CommentNotificationTests(TestCase):
         self.assertIn("提及", subjects["member@example.com"])
         self.assertIn("评论", subjects["watcher@example.com"])
         self.assertTrue(self.task.watchers.filter(pk=self.owner.pk).exists())
+
+    def test_comment_images_add_summary_without_embedded_base64(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        add_comment(
+            task=self.task,
+            actor=self.owner,
+            content="请 @member 看图",
+            images=[png_upload()],
+        )
+        recipients = sorted(address for message in mail.outbox for address in message.to)
+        self.assertEqual(recipients, ["member@example.com", "watcher@example.com"])
+        for message in mail.outbox:
+            self.assertIn("包含 1 张图片", message.body)
+            self.assertNotIn("base64", message.body)
+            for content, mimetype in message.alternatives:
+                if mimetype == "text/html":
+                    self.assertNotIn("base64", content)
+                    self.assertNotIn("data:image", content)
 
     def test_reply_notifies_watchers_and_progress_update_notifies_watcher(self):
         root = add_comment(task=self.task, actor=self.member, content="根评论")
@@ -214,3 +294,48 @@ class CommentViewTests(TestCase):
         self.assertContains(resp, 'data-drawer-panel="comments"')
         self.assertContains(resp, "data-comments-panel")
         self.assertContains(resp, "data-watch-toggle")
+
+    def test_ajax_comment_with_image_returns_image_panel_and_rejects_fake(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.client.force_login(self.member)
+        resp = self.client.post(
+            self.comment_url,
+            {
+                "content": "带图 AJAX 评论",
+                "parent": "",
+                "next": self.detail_url,
+                "images": [png_upload("现场.png")],
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        attachment = Attachment.objects.get()
+        self.assertEqual(attachment.object_id, TaskComment.objects.get().pk)
+        self.assertIn("data-progress-images", payload["html"])
+        self.assertIn(f"/attachments/{attachment.pk}/preview/", payload["html"])
+        self.assertIn("现场.png", payload["html"])
+
+        resp = self.client.post(
+            self.comment_url,
+            {
+                "content": "不应保存",
+                "parent": "",
+                "next": self.detail_url,
+                "images": [
+                    SimpleUploadedFile("fake.png", b"<html>bad</html>", content_type="image/png")
+                ],
+            },
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(TaskComment.objects.filter(content="不应保存").exists())
+        self.assertEqual(Attachment.objects.count(), 1)
+
+        page = self.client.get(self.detail_url)
+        self.assertContains(page, "data-progress-images")
+        self.assertContains(page, f"/attachments/{attachment.pk}/preview/")

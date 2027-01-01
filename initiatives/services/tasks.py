@@ -383,7 +383,12 @@ def update_task_progress(*, task, actor, status, progress, note="", images=()) -
     if note and note.strip():
         mentioned = find_mentioned_users(task, note)
         mentioned_ids = {user.pk for user in mentioned}
-        send_mention_notifications(task=task, actor=actor, note=note)
+        send_mention_notifications(
+            task=task,
+            actor=actor,
+            note=note,
+            image_count=len(images),
+        )
     actor_label = actor.label if actor is not None else "系统"
     progress_text = note.strip() if note and note.strip() else "状态或进度有更新"
     notify_task_watchers(
@@ -393,5 +398,6 @@ def update_task_progress(*, task, actor, status, progress, note="", images=()) -
         heading="任务进展有更新",
         intro=f"{actor_label} 更新了任务「{task.title}」的进展：\n{progress_text}",
         exclude_user_ids=mentioned_ids,
+        image_count=len(images),
     )
     return task

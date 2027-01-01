@@ -120,22 +120,23 @@ def find_mentioned_users(task, text):
     return mentioned
 
 
-def send_mention_notifications(*, task, actor, note, source_label="进展") -> int:
+def send_mention_notifications(*, task, actor, note, source_label="进展", image_count=0) -> int:
     if not settings.EMAIL_ENABLED or not note or "@" not in note:
         return 0
     actor_id = actor.pk if actor is not None else None
     actor_label = actor.label if actor is not None else "系统"
+    image_line = f"\n包含 {image_count} 张图片" if image_count else ""
     sent = 0
     for user in find_mentioned_users(task, note):
         if user.pk == actor_id or not user.email:
             continue
         try:
             subject = f"【专项任务·提及】{task.title} 提到了你"
-            intro = f"{actor_label} 在任务{source_label}中提到了你：\n{note}"
+            intro = f"{actor_label} 在任务{source_label}中提到了你：\n{note}{image_line}"
             body = (
                 f"专项：{task.initiative.name}\n"
                 f"任务：{task.title}\n"
-                f"{actor_label} 在任务{source_label}中提到了你：\n{note}\n"
+                f"{actor_label} 在任务{source_label}中提到了你：\n{note}{image_line}\n"
                 f"链接：{_task_url(task)}\n"
             )
             _send_task_email(
@@ -167,9 +168,12 @@ def notify_task_watchers(
     badge_bg="#eaf3fa",
     badge_fg="#1d4ed8",
     exclude_user_ids=(),
+    image_count=0,
 ) -> int:
     if not settings.EMAIL_ENABLED:
         return 0
+    if image_count:
+        intro = f"{intro}\n包含 {image_count} 张图片"
     excluded = set(exclude_user_ids)
     if actor is not None:
         excluded.add(actor.pk)

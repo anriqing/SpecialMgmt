@@ -1,6 +1,13 @@
+import os
+import shutil
+import tempfile
 from datetime import date
+from io import BytesIO
+
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from PIL import Image
 from accounts.models import User
 from initiatives.models import Initiative, Membership, Role, TaskKind, TaskStatus
 from initiatives.services.tasks import create_task, update_task_progress
@@ -70,3 +77,39 @@ class AssignmentEmailTests(TestCase):
         self.assertIn("提到了你", message.subject)
         self.assertIn("请 @owner 确认方案", message.body)
         self.assertIn(f"/tasks/{task.pk}/", message.body)
+
+    def test_progress_image_mention_email_includes_image_summary_without_base64(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        override = override_settings(MEDIA_ROOT=tmp)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.owner.email = "owner@example.com"
+        self.owner.save(update_fields=["email"])
+        task = create_task(
+            initiative=self.init,
+            actor=self.owner,
+            kind=TaskKind.OTHER,
+            title="带图进展通知任务",
+            assignee=self.assignee,
+        )
+        mail.outbox.clear()
+        buffer = BytesIO()
+        Image.new("RGB", (20, 12), (199, 0, 11)).save(buffer, format="PNG")
+        image = SimpleUploadedFile("进展.png", buffer.getvalue(), content_type="image/png")
+        update_task_progress(
+            task=task,
+            actor=self.assignee,
+            status=TaskStatus.IN_PROGRESS,
+            progress=20,
+            note="请 @owner 看图",
+            images=[image],
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ["owner@example.com"])
+        self.assertIn("包含 1 张图片", message.body)
+        self.assertNotIn("base64", message.body)
+        for content, mimetype in message.alternatives:
+            if mimetype == "text/html":
+                self.assertNotIn("data:image", content)

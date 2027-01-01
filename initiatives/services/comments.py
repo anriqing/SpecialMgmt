@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from initiatives.models import TaskComment
+from initiatives.services.attachments import add_comment_images
 from initiatives.services.notifications import (
     find_mentioned_users,
     notify_task_watchers,
@@ -9,7 +10,15 @@ from initiatives.services.notifications import (
 )
 
 
-def add_comment(*, task, actor, content, parent=None) -> TaskComment:
+def _cleanup_attachment_files(attachments):
+    for attachment in attachments:
+        if attachment.file and attachment.file.name:
+            attachment.file.storage.delete(attachment.file.name)
+        if attachment.thumbnail and attachment.thumbnail.name:
+            attachment.thumbnail.storage.delete(attachment.thumbnail.name)
+
+
+def add_comment(*, task, actor, content, parent=None, images=()) -> TaskComment:
     if not isinstance(content, str) or not content.strip():
         raise ValidationError("评论内容不能为空")
     content = content.strip()
@@ -20,15 +29,26 @@ def add_comment(*, task, actor, content, parent=None) -> TaskComment:
             raise ValidationError("回复的评论不属于该任务")
         if parent.parent_id is not None:
             parent = parent.parent
-
-    with transaction.atomic():
-        comment = TaskComment.objects.create(
-            task=task,
-            author=actor,
-            parent=parent,
-            content=content,
-        )
-        task.watchers.add(actor)
+    images = list(images or [])
+    created_attachments = []
+    try:
+        with transaction.atomic():
+            comment = TaskComment.objects.create(
+                task=task,
+                author=actor,
+                parent=parent,
+                content=content,
+            )
+            task.watchers.add(actor)
+            if images:
+                created_attachments = add_comment_images(
+                    actor=actor,
+                    comment=comment,
+                    files=images,
+                )
+    except Exception:
+        _cleanup_attachment_files(created_attachments)
+        raise
 
     mentioned = find_mentioned_users(task, content)
     mentioned_ids = {user.pk for user in mentioned}
@@ -37,6 +57,7 @@ def add_comment(*, task, actor, content, parent=None) -> TaskComment:
         actor=actor,
         note=content,
         source_label="评论",
+        image_count=len(images),
     )
     is_reply = parent is not None
     actor_label = actor.label if actor is not None else "系统"
@@ -49,6 +70,7 @@ def add_comment(*, task, actor, content, parent=None) -> TaskComment:
             f"{actor_label} {'回复了任务评论' if is_reply else '评论了任务'}：\n{content}"
         ),
         exclude_user_ids=mentioned_ids,
+        image_count=len(images),
     )
     return comment
 

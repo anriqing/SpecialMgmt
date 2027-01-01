@@ -308,6 +308,7 @@ def task_detail(request, pk):
             return_to=request.get_full_path(),
         )
     )
+    _annotate_comment_images(context["comment_threads"], "detail")
     if can_edit:
         context["edit_form"] = TaskEditForm(instance=task, initiative=initiative)
     return render(request, "initiatives/task_detail.html", context)
@@ -348,6 +349,38 @@ def _annotate_progress_images(entries, group_prefix: str):
         entry.progress_images = images_by_log.get(entry.pk, [])
         entry.progress_image_group = f"{group_prefix}-{entry.pk}"
     return entries
+
+
+def _annotate_comment_images(threads, group_prefix: str):
+    comments = []
+    for root in threads:
+        comments.append(root)
+        comments.extend(getattr(root, "reply_items", []))
+    comment_ids = [comment.pk for comment in comments]
+    images_by_comment = {}
+    if comment_ids:
+        content_type = ContentType.objects.get_for_model(TaskComment)
+        attachments = (
+            Attachment.objects.filter(
+                content_type=content_type,
+                object_id__in=comment_ids,
+                is_image=True,
+            )
+            .select_related("uploaded_by")
+            .order_by("uploaded_at", "id")
+        )
+        for attachment in attachments:
+            images_by_comment.setdefault(attachment.object_id, []).append(
+                {
+                    "attachment": attachment,
+                    "preview_url": reverse("attachment_preview", args=[attachment.pk]),
+                    "download_url": reverse("attachment_download", args=[attachment.pk]),
+                }
+            )
+    for comment in comments:
+        comment.images = images_by_comment.get(comment.pk, [])
+        comment.image_group = f"{group_prefix}-comment-{comment.pk}"
+    return threads
 
 
 def _progress_groups(entries):
@@ -495,6 +528,8 @@ def _drawer_context(request, task, limit: int) -> dict:
             return_to=return_to,
         )
     )
+    _annotate_comment_images(context["comment_threads"], "drawer")
+    context["comment_scope"] = "drawer"
     return context
 
 
@@ -644,6 +679,7 @@ def _comment_payload(request, task, return_to: str, message: str) -> dict:
     context = {
         "task": task,
         "comment_mention_users": mention_users,
+        "comment_scope": "drawer",
     }
     context.update(
         comment_context(
@@ -653,6 +689,7 @@ def _comment_payload(request, task, return_to: str, message: str) -> dict:
             return_to=return_to,
         )
     )
+    _annotate_comment_images(context["comment_threads"], "drawer")
     html = render_to_string("initiatives/_task_comments.html", context, request=request)
     return {
         "ok": True,
@@ -691,6 +728,7 @@ def task_comment_add(request, pk):
             actor=request.user,
             content=request.POST.get("content") or "",
             parent=parent,
+            images=request.FILES.getlist("images"),
         )
     except ValidationError as exc:
         error = "; ".join(exc.messages)

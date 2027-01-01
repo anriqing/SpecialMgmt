@@ -467,7 +467,10 @@
     }).then(function (data) {
       updateWatchButtons(drawer, data.watching);
       var currentPanel = drawer.querySelector('[data-comments-panel]');
-      if (currentPanel && data.html) currentPanel.outerHTML = data.html;
+      if (currentPanel && data.html) {
+        currentPanel.outerHTML = data.html;
+        initImageUploaders(drawer.querySelector('[data-comments-panel]'));
+      }
     }).catch(function () {
       // Keep the existing watch state when the request fails.
     }).finally(function () {
@@ -495,7 +498,10 @@
       headers: { 'X-Requested-With': 'XMLHttpRequest' }
     }).then(function (data) {
       var currentPanel = drawer.querySelector('[data-comments-panel]');
-      if (currentPanel && data.html) currentPanel.outerHTML = data.html;
+      if (currentPanel && data.html) {
+        currentPanel.outerHTML = data.html;
+        initImageUploaders(drawer.querySelector('[data-comments-panel]'));
+      }
       updateWatchButtons(drawer, data.watching);
     }).catch(function (err) {
       if (error) {
